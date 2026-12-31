@@ -1,0 +1,327 @@
+{% extends "base.html" %}
+
+{% block title %}Suppliers | RetailDesk{% endblock %}
+
+{% block content %}
+<div class="supplier-page">
+
+    <style>
+        .supplier-page {
+            color: #172033;
+        }
+
+        .supplier-page .page-card {
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 16px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, .04);
+        }
+
+        .supplier-page .stat-card {
+            padding: 18px;
+            border: 1px solid #e5e7eb;
+            border-radius: 14px;
+            background: #fff;
+        }
+
+        .supplier-page .action-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 8px 12px;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            border: 1px solid transparent;
+        }
+
+        .supplier-page .btn-primary {
+            color: #fff;
+            background: #0f766e;
+        }
+
+        .supplier-page .btn-primary:hover {
+            background: #115e59;
+        }
+
+        .supplier-page .btn-secondary {
+            color: #334155;
+            background: #f8fafc;
+            border-color: #e2e8f0;
+        }
+
+        .supplier-page .btn-secondary:hover {
+            background: #f1f5f9;
+        }
+
+        .supplier-page .btn-danger {
+            color: #b91c1c;
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+
+        .supplier-page .status-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 5px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .supplier-page .status-active {
+            color: #047857;
+            background: #d1fae5;
+        }
+
+        .supplier-page .status-inactive {
+            color: #64748b;
+            background: #f1f5f9;
+        }
+
+        .supplier-page .supplier-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .supplier-page .supplier-table th {
+            padding: 13px 16px;
+            text-align: left;
+            color: #64748b;
+            background: #f8fafc;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            white-space: nowrap;
+        }
+
+        .supplier-page .supplier-table td {
+            padding: 15px 16px;
+            border-top: 1px solid #f1f5f9;
+            font-size: 13px;
+            vertical-align: middle;
+        }
+
+        .supplier-page .supplier-table tbody tr:hover {
+            background: #fafafa;
+        }
+
+        @media (max-width: 767px) {
+            .supplier-page .table-wrapper {
+                overflow-x: auto;
+            }
+
+            .supplier-page .supplier-table {
+                min-width: 760px;
+            }
+        }
+    </style>
+
+    <!-- Header -->
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
+        <div>
+            <p class="text-sm font-medium text-teal-700 mb-1">
+                Inventory Management
+            </p>
+            <h1 class="text-2xl font-bold text-slate-900">
+                Suppliers
+            </h1>
+            <p class="text-sm text-slate-500 mt-1">
+                Manage your store's suppliers and supplier contact information.
+            </p>
+        </div>
+
+        <a href="{% url 'inventory:supplier_create' %}"
+           class="action-btn btn-primary">
+            <span class="text-lg leading-none">+</span>
+            Add supplier
+        </a>
+    </div>
+
+    <!-- Statistics -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+
+        <div class="stat-card">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Total suppliers
+                    </p>
+                    <p class="text-2xl font-bold text-slate-900 mt-2">
+                        {{ total_suppliers|default:0 }}
+                    </p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center text-xl">
+                    <span>♧</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Active suppliers
+                    </p>
+                    <p class="text-2xl font-bold text-emerald-700 mt-2">
+                        {{ active_suppliers|default:0 }}
+                    </p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-xl">
+                    ✓
+                </div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Inactive suppliers
+                    </p>
+                    <p class="text-2xl font-bold text-slate-600 mt-2">
+                        {{ inactive_suppliers|default:0 }}
+                    </p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-xl">
+                    —
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Supplier table -->
+    <div class="page-card overflow-hidden">
+
+        <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+                <h2 class="font-bold text-slate-900">Supplier directory</h2>
+                <p class="text-xs text-slate-500 mt-1">
+                    Supplier records belonging to {{ store.name }}.
+                </p>
+            </div>
+            <span class="text-xs text-slate-500">
+                {{ suppliers|length }} supplier{{ suppliers|length|pluralize }}
+            </span>
+        </div>
+
+        {% if suppliers %}
+            <div class="table-wrapper">
+                <table class="supplier-table">
+                    <thead>
+                        <tr>
+                            <th>Supplier</th>
+                            <th>Contact person</th>
+                            <th>Phone</th>
+                            <th>Email</th>
+                            <th>Status</th>
+                            <th class="text-right">Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for supplier in suppliers %}
+                            <tr>
+                                <td>
+                                    <div class="font-semibold text-slate-900">
+                                        {{ supplier.name }}
+                                    </div>
+                                    {% if supplier.address %}
+                                        <div class="text-xs text-slate-500 mt-1">
+                                            {{ supplier.address|truncatechars:55 }}
+                                        </div>
+                                    {% endif %}
+                                </td>
+
+                                <td class="text-slate-600">
+                                    {{ supplier.contact_person|default:"—" }}
+                                </td>
+
+                                <td class="text-slate-600">
+                                    {{ supplier.phone|default:"—" }}
+                                </td>
+
+                                <td class="text-slate-600">
+                                    {% if supplier.email %}
+                                        <a href="mailto:{{ supplier.email }}"
+                                           class="text-teal-700 hover:underline">
+                                            {{ supplier.email }}
+                                        </a>
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+
+                                <td>
+                                    {% if supplier.is_active %}
+                                        <span class="status-badge status-active">
+                                            Active
+                                        </span>
+                                    {% else %}
+                                        <span class="status-badge status-inactive">
+                                            Inactive
+                                        </span>
+                                    {% endif %}
+                                </td>
+
+                                <td>
+                                    <div class="flex items-center justify-end gap-2">
+                                        <a href="{% url 'inventory:supplier_update' supplier.id %}"
+                                           class="action-btn btn-secondary">
+                                            Edit
+                                        </a>
+
+                                        <form method="post"
+                                              action="{% url 'inventory:supplier_toggle_status' supplier.id %}">
+                                            {% csrf_token %}
+                                            <button type="submit"
+                                                    class="action-btn btn-secondary">
+                                                {% if supplier.is_active %}
+                                                    Deactivate
+                                                {% else %}
+                                                    Activate
+                                                {% endif %}
+                                            </button>
+                                        </form>
+
+                                        <a href="{% url 'inventory:supplier_delete' supplier.id %}"
+                                           class="action-btn btn-danger">
+                                            Delete
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="px-6 py-16 text-center">
+                <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-slate-100 flex items-center justify-center text-2xl">
+                    ♧
+                </div>
+
+                <h3 class="font-bold text-slate-900">
+                    No suppliers added yet
+                </h3>
+
+                <p class="text-sm text-slate-500 mt-2 max-w-sm mx-auto">
+                    Add your suppliers to make it easier to manage stock purchases
+                    and product sourcing.
+                </p>
+
+                <a href="{% url 'inventory:supplier_create' %}"
+                   class="action-btn btn-primary mt-5">
+                    Add your first supplier
+                </a>
+            </div>
+        {% endif %}
+
+    </div>
+</div>
+{% endblock %}

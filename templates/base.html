@@ -1,0 +1,610 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="RetailDesk SL - Inventory and Sales Management">
+
+    <meta name="application-name" content="RetailDesk SL">
+    <meta name="apple-mobile-web-app-title" content="RetailDesk SL">
+    <meta name="theme-color" content="#0f172a">
+
+    <link
+    rel="icon"
+    type="image/png"
+    href="{% static 'images/RetailDesk-Logo.png' %}"
+>
+
+    <title>{% block title %}RetailDesk SL{% endblock %}</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: "#eff6ff",
+                            100: "#dbeafe",
+                            200: "#bfdbfe",
+                            500: "#3b82f6",
+                            600: "#2563eb",
+                            700: "#1d4ed8",
+                            800: "#1e40af",
+                            900: "#1e3a8a"
+                        },
+                        retail: {
+                            50: "#f0fdfa",
+                            100: "#ccfbf1",
+                            500: "#14b8a6",
+                            600: "#0d9488",
+                            700: "#0f766e",
+                            800: "#115e59",
+                            900: "#134e4a"
+                        }
+                    },
+                    boxShadow: {
+                        soft: "0 2px 12px rgba(15, 23, 42, 0.05)",
+                        panel: "0 8px 30px rgba(15, 23, 42, 0.06)"
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- Font Awesome: used by dashboard and application templates -->
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+        referrerpolicy="no-referrer"
+    >
+
+    <!-- HTMX -->
+    <script defer src="https://unpkg.com/htmx.org@1.9.12"></script>
+
+    {% block extra_head %}{% endblock %}
+    {% block extra_css %}{% endblock %}
+
+    <style>
+        :root {
+            color-scheme: light;
+            font-synthesis: none;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            min-height: 100vh;
+        }
+
+        button,
+        a,
+        input,
+        select,
+        textarea {
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        button:focus-visible,
+        a:focus-visible,
+        input:focus-visible,
+        select:focus-visible,
+        textarea:focus-visible {
+            outline: 2px solid #3b82f6;
+            outline-offset: 2px;
+        }
+
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-height: 43px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            color: #cbd5e1;
+            font-size: 13px;
+            font-weight: 500;
+            transition: background-color .15s ease, color .15s ease;
+        }
+
+        .sidebar-link:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, .08);
+        }
+
+        .sidebar-link.active {
+            color: #fff;
+            background: #2563eb;
+            font-weight: 600;
+            box-shadow: 0 5px 15px rgba(37, 99, 235, .18);
+        }
+
+        .sidebar-link i {
+            width: 19px;
+            text-align: center;
+            font-size: 15px;
+            flex-shrink: 0;
+        }
+
+        .sidebar-section {
+            margin: 25px 12px 9px;
+            color: #64748b;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .13em;
+            text-transform: uppercase;
+        }
+
+        .message-item {
+            animation: message-enter .2s ease-out;
+        }
+
+        @keyframes message-enter {
+            from {
+                opacity: 0;
+                transform: translateY(-5px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        #sidebar {
+            will-change: transform;
+        }
+
+        #sidebar-overlay {
+            transition: opacity .2s ease;
+        }
+
+        .app-scrollbar {
+            scrollbar-width: thin;
+            scrollbar-color: #475569 transparent;
+        }
+
+        .app-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .app-scrollbar::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 20px;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                scroll-behavior: auto !important;
+                animation-duration: .01ms !important;
+                transition-duration: .01ms !important;
+            }
+        }
+    </style>
+</head>
+
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
+
+{% with current_role=request.user.role %}
+<div class="min-h-screen">
+
+    <!-- Mobile overlay -->
+    <div
+        id="sidebar-overlay"
+        class="fixed inset-0 z-40 hidden bg-slate-950/60 opacity-0 lg:hidden"
+        aria-hidden="true">
+    </div>
+
+    <!-- Sidebar -->
+    <aside
+        id="sidebar"
+        class="fixed inset-y-0 left-0 z-50 flex w-[272px] -translate-x-full flex-col bg-slate-950 text-white shadow-2xl transition-transform duration-300 ease-in-out lg:translate-x-0"
+        aria-label="Main navigation"
+        aria-hidden="true">
+
+        <!-- Brand -->
+        <div class="flex h-[72px] shrink-0 items-center justify-between border-b border-white/10 px-5">
+            <a href="{% url 'core:dashboard' %}"
+                class="flex min-w-0 items-center gap-3">
+
+                    <img
+                        src="{% static 'images/RetailDesk-Logo.png' %}"
+                        alt="RetailDesk SL"
+                        class="h-11 w-11 shrink-0 rounded-xl object-contain"
+                    >
+
+                    <span class="min-w-0">
+                        <span class="block truncate text-base font-bold tracking-wide text-white">
+                            RetailDesk SL
+                        </span>
+                        <span class="mt-0.5 block text-[11px] text-slate-400">
+                            Inventory &amp; Sales
+                        </span>
+                    </span>
+                </a>
+
+            <button
+                type="button"
+                id="sidebar-close"
+                class="rounded-lg p-2 text-slate-400 transition hover:bg-white/10 hover:text-white lg:hidden"
+                aria-label="Close navigation">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Store information -->
+        {% if request.user.is_authenticated %}
+        <div class="border-b border-white/10 px-5 py-4">
+            <div class="flex items-center gap-2">
+                <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+                <p class="text-[10px] font-bold uppercase tracking-[.15em] text-slate-500">
+                    Current workspace
+                </p>
+            </div>
+
+            <p class="mt-2 truncate text-sm font-semibold text-white">
+                {% if request.store %}
+                    {{ request.store.name }}
+                {% elif request.user.store %}
+                    {{ request.user.store.name }}
+                {% elif current_role == "superadmin" %}
+                    Platform Administration
+                {% else %}
+                    No store assigned
+                {% endif %}
+            </p>
+
+            {% if request.store %}
+                <p class="mt-1 text-[11px] text-slate-400">
+                    Store code: {{ request.store.code }}
+                </p>
+            {% elif request.user.store %}
+                <p class="mt-1 text-[11px] text-slate-400">
+                    Store code: {{ request.user.store.code }}
+                </p>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- Navigation links -->
+        <nav class="app-scrollbar flex-1 space-y-1 overflow-y-auto px-3 py-5">
+            {% if request.user.is_authenticated %}
+
+                <p class="sidebar-section mt-0">Main menu</p>
+
+                <a
+                    href="{% url 'core:dashboard' %}"
+                    class="sidebar-link {% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'index' %}active{% endif %}"
+                    {% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'index' %}aria-current="page"{% endif %}>
+                    <i class="fa-solid fa-house"></i>
+                    <span>Dashboard</span>
+                </a>
+
+                {% if current_role == "superadmin" %}
+                    <p class="sidebar-section">Platform administration</p>
+
+                    <a
+                        href="{% url 'console_dashboard' %}"
+                        class="sidebar-link {% if request.resolver_match.url_name == 'console_dashboard' %}active{% endif %}">
+                        <i class="fa-solid fa-gauge-high"></i>
+                        <span>Platform Console</span>
+                    </a>
+
+                {% else %}
+                    <p class="sidebar-section">Store management</p>
+
+                    {% if current_role == "owner" or current_role == "manager" %}
+                        <a
+                            href="{% url 'inventory:product_list' %}"
+                            class="sidebar-link {% if request.resolver_match.url_name == 'product_list' or request.resolver_match.url_name == 'product_create' or request.resolver_match.url_name == 'product_update' %}active{% endif %}">
+                            <i class="fa-solid fa-boxes-stacked"></i>
+                            <span>Products &amp; Inventory</span>
+                        </a>
+
+                        <a
+                            href="{% url 'inventory:category_list' %}"
+                            class="sidebar-link {% if 'categor' in request.resolver_match.url_name %}active{% endif %}">
+                            <i class="fa-solid fa-layer-group"></i>
+                            <span>Categories</span>
+                        </a>
+
+                        <a
+                            href="{% url 'inventory:supplier_list' %}"
+                            class="sidebar-link {% if 'supplier' in request.resolver_match.url_name %}active{% endif %}">
+                            <i class="fa-solid fa-truck-field"></i>
+                            <span>Suppliers</span>
+                        </a>
+                    {% endif %}
+
+                    {% if current_role == "owner" or current_role == "manager" or current_role == "salesperson" %}
+                        <a
+                            href="{% url 'sales:dashboard' %}"
+                            class="sidebar-link {% if 'sale' in request.resolver_match.url_name or 'pos' in request.resolver_match.url_name %}active{% endif %}">
+                            <i class="fa-solid fa-cart-shopping"></i>
+                            <span>Sales &amp; POS</span>
+                        </a>
+                    {% endif %}
+
+                    {% if current_role == "owner" %}
+                        <p class="sidebar-section">Account management</p>
+
+                        <a
+                            href="{% url 'subscriptions:subscription_portal' %}"
+                            class="sidebar-link {% if 'subscription' in request.resolver_match.url_name %}active{% endif %}">
+                            <i class="fa-solid fa-credit-card"></i>
+                            <span>Subscription</span>
+                        </a>
+                    {% endif %}
+                {% endif %}
+
+            {% else %}
+                <p class="px-3 text-sm leading-6 text-slate-400">
+                    Please sign in to access your dashboard.
+                </p>
+            {% endif %}
+        </nav>
+
+        <!-- User profile and logout -->
+        {% if request.user.is_authenticated %}
+        <div class="shrink-0 border-t border-white/10 p-4">
+            <div class="flex items-center gap-3">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white">
+                    {{ request.user.username|first|upper }}
+                </div>
+
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-semibold text-white">
+                        {{ request.user.get_full_name|default:request.user.username }}
+                    </p>
+                    <p class="truncate text-xs text-slate-400">
+                        {{ request.user.get_role_display|default:request.user.role }}
+                    </p>
+                </div>
+            </div>
+
+            <form method="post" action="{% url 'accounts:logout' %}" class="mt-4">
+                {% csrf_token %}
+                <button
+                    type="submit"
+                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-red-300 transition hover:bg-red-500/10 hover:text-red-200">
+                    <i class="fa-solid fa-arrow-right-from-bracket w-5"></i>
+                    Sign out
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </aside>
+
+    <!-- Main application -->
+    <div class="min-h-screen lg:pl-[272px]">
+
+        <!-- Top navigation -->
+        <header class="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 shadow-sm backdrop-blur sm:px-6 lg:px-8">
+
+            <div class="flex min-w-0 items-center gap-3">
+                <button
+                    type="button"
+                    id="sidebar-toggle"
+                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 lg:hidden"
+                    aria-label="Open navigation"
+                    aria-controls="sidebar"
+                    aria-expanded="false">
+                    <i class="fa-solid fa-bars text-lg"></i>
+                </button>
+
+                <div class="min-w-0">
+                    <h1 class="truncate text-sm font-bold text-slate-900 sm:text-base">
+                        {% block page_heading %}Retail Management{% endblock %}
+                    </h1>
+                    <p class="hidden truncate text-xs text-slate-500 sm:block">
+                        {% block page_subheading %}Manage your retail business{% endblock %}
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex shrink-0 items-center gap-3">
+                {% block header_actions %}{% endblock %}
+
+                {% if request.user.is_authenticated %}
+                    <div class="hidden text-right sm:block">
+                        <p class="max-w-40 truncate text-sm font-semibold text-slate-800">
+                            {{ request.user.get_full_name|default:request.user.username }}
+                        </p>
+                        <p class="text-[11px] text-slate-500">
+                            {{ request.user.get_role_display|default:request.user.role }}
+                        </p>
+                    </div>
+
+                    <div class="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
+                        {{ request.user.username|first|upper }}
+                    </div>
+                {% endif %}
+            </div>
+        </header>
+
+        <!-- Page content -->
+        <main class="mx-auto min-h-[calc(100vh-145px)] w-full max-w-[1600px] p-4 sm:p-6 lg:p-8">
+
+            {% block breadcrumbs %}{% endblock %}
+
+            {% if messages %}
+            <div id="message-container" class="mb-6 space-y-3" aria-live="polite" aria-relevant="additions">
+                {% for message in messages %}
+                    <div class="message-item flex items-start justify-between gap-3 rounded-xl border p-4 text-sm shadow-sm
+                        {% if 'success' in message.tags %}
+                            border-emerald-200 bg-emerald-50 text-emerald-800
+                        {% elif 'error' in message.tags %}
+                            border-red-200 bg-red-50 text-red-800
+                        {% elif 'warning' in message.tags %}
+                            border-amber-200 bg-amber-50 text-amber-800
+                        {% else %}
+                            border-blue-200 bg-blue-50 text-blue-800
+                        {% endif %}"
+                        role="status">
+
+                        <div class="flex min-w-0 items-start gap-3">
+                            <span class="mt-0.5 shrink-0">
+                                {% if 'success' in message.tags %}
+                                    <i class="fa-solid fa-circle-check"></i>
+                                {% elif 'error' in message.tags %}
+                                    <i class="fa-solid fa-circle-exclamation"></i>
+                                {% elif 'warning' in message.tags %}
+                                    <i class="fa-solid fa-triangle-exclamation"></i>
+                                {% else %}
+                                    <i class="fa-solid fa-circle-info"></i>
+                                {% endif %}
+                            </span>
+                            <p class="min-w-0">{{ message }}</p>
+                        </div>
+
+                        <button
+                            type="button"
+                            class="shrink-0 rounded-md p-1 opacity-60 transition hover:bg-black/5 hover:opacity-100"
+                            aria-label="Dismiss notification"
+                            onclick="this.closest('.message-item').remove()">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% block content %}{% endblock %}
+        </main>
+
+        <!-- Footer -->
+        <footer class="border-t border-slate-200 bg-white px-4 py-5 sm:px-6 lg:px-8">
+            <div class="mx-auto flex max-w-[1600px] flex-col gap-2 text-center text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:text-left">
+                <p>&copy; {% now "Y" %} RetailDesk SL. All rights reserved.</p>
+                <p>Inventory &amp; Sales Management Platform</p>
+            </div>
+        </footer>
+    </div>
+</div>
+{% endwith %}
+
+<!-- Mobile sidebar behaviour -->
+<script>
+(function () {
+    "use strict";
+
+    const sidebar = document.getElementById("sidebar");
+    const overlay = document.getElementById("sidebar-overlay");
+    const toggleButton = document.getElementById("sidebar-toggle");
+    const closeButton = document.getElementById("sidebar-close");
+    const mobileQuery = window.matchMedia("(max-width: 1023px)");
+
+    if (!sidebar || !overlay || !toggleButton) return;
+
+    let previousFocus = null;
+    let isOpen = false;
+
+    function setOpen(open, restoreFocus = false) {
+        if (!mobileQuery.matches && open) return;
+
+        isOpen = open;
+
+        sidebar.classList.toggle("-translate-x-full", !open);
+        overlay.classList.toggle("hidden", !open);
+        overlay.classList.toggle("opacity-0", !open);
+
+        sidebar.setAttribute("aria-hidden", String(!open && mobileQuery.matches));
+        toggleButton.setAttribute("aria-expanded", String(open));
+
+        document.body.classList.toggle("overflow-hidden", open);
+
+        if (open) {
+            previousFocus = document.activeElement;
+            if (closeButton) closeButton.focus();
+        } else if (restoreFocus && previousFocus && typeof previousFocus.focus === "function") {
+            previousFocus.focus();
+            previousFocus = null;
+        }
+    }
+
+    toggleButton.addEventListener("click", function () {
+        setOpen(!isOpen);
+    });
+
+    if (closeButton) {
+        closeButton.addEventListener("click", function () {
+            setOpen(false, true);
+        });
+    }
+
+    overlay.addEventListener("click", function () {
+        setOpen(false, true);
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && mobileQuery.matches && isOpen) {
+            setOpen(false, true);
+        }
+    });
+
+    sidebar.querySelectorAll("a").forEach(function (link) {
+        link.addEventListener("click", function () {
+            if (mobileQuery.matches) setOpen(false);
+        });
+    });
+
+    function syncLayout() {
+        if (mobileQuery.matches) {
+            setOpen(false);
+            sidebar.setAttribute("aria-hidden", "true");
+        } else {
+            isOpen = false;
+            sidebar.classList.remove("-translate-x-full");
+            overlay.classList.add("hidden", "opacity-0");
+            sidebar.setAttribute("aria-hidden", "false");
+            toggleButton.setAttribute("aria-expanded", "false");
+            document.body.classList.remove("overflow-hidden");
+        }
+    }
+
+    if (mobileQuery.addEventListener) {
+        mobileQuery.addEventListener("change", syncLayout);
+    } else {
+        mobileQuery.addListener(syncLayout);
+    }
+
+    syncLayout();
+})();
+</script>
+
+<!-- HTMX CSRF configuration -->
+<script>
+(function () {
+    "use strict";
+
+    function getCookie(name) {
+        const prefix = name + "=";
+        const cookies = document.cookie ? document.cookie.split(";") : [];
+
+        for (let cookie of cookies) {
+            cookie = cookie.trim();
+            if (cookie.startsWith(prefix)) {
+                return decodeURIComponent(cookie.substring(prefix.length));
+            }
+        }
+        return null;
+    }
+
+    document.body.addEventListener("htmx:configRequest", function (event) {
+        const csrfInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        const csrfToken = csrfInput ? csrfInput.value : getCookie("csrftoken");
+
+        if (csrfToken) {
+            event.detail.headers["X-CSRFToken"] = csrfToken;
+        }
+    });
+})();
+</script>
+
+{% block extra_js %}{% endblock %}
+</body>
+</html>

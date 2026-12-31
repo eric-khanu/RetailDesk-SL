@@ -1,0 +1,243 @@
+
+{% extends "base.html" %}
+
+{% block title %}Receipt {{ sale.receipt_number }} | {{ store.name }}{% endblock %}
+
+{% block page_heading %}Sales Receipt{% endblock %}
+{% block page_subheading %}Receipt {{ sale.receipt_number }}{% endblock %}
+
+{% block extra_head %}
+<style>
+    .receipt-divider { border-top: 1px dashed #9ca3af; }
+    @media screen {
+        .receipt-paper { width: 100%; max-width: 680px; }
+    }
+    @media print {
+        @page { size: auto; margin: 7mm; }
+
+        html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+        }
+
+        body * { visibility: hidden !important; }
+
+        #receipt, #receipt * { visibility: visible !important; }
+
+        #receipt {
+            position: absolute !important;
+            inset: 0 auto auto 0 !important;
+            width: 100% !important;
+            max-width: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+        }
+
+        .receipt-divider { border-color: #777 !important; }
+        .receipt-table { width: 100% !important; border-collapse: collapse !important; }
+        .receipt-table tr { break-inside: avoid; }
+        .receipt-logo { max-height: 55px !important; }
+        th, td, p, span, h1, h2, h3 { color: #000 !important; }
+
+        * {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-4xl space-y-5">
+
+    <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center print:hidden">
+        <div>
+            <h1 class="text-xl font-bold text-gray-900">Sales receipt</h1>
+            <p class="mt-1 text-sm text-gray-500">{{ sale.receipt_number }}</p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+            <a href="{% url 'sales:sale_detail' sale_id=sale.pk %}"
+               class="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                <i class="fa-solid fa-arrow-left"></i>
+                Back to sale
+            </a>
+
+            <button type="button" onclick="window.print()"
+                    class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700">
+                <i class="fa-solid fa-print"></i>
+                Print receipt
+            </button>
+        </div>
+    </div>
+
+    <article id="receipt" class="receipt-paper mx-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-9">
+
+        <header class="text-center">
+            {% if store.logo %}
+                <img src="{{ store.logo.url }}" alt="{{ store.name }} logo"
+                     class="receipt-logo mx-auto mb-4 max-h-20 max-w-40 object-contain">
+            {% endif %}
+
+            <h1 class="text-2xl font-extrabold uppercase tracking-wide text-gray-900">
+                {{ store.name }}
+            </h1>
+
+            {% if store.address %}
+                <p class="mt-2 text-sm text-gray-600">{{ store.address }}</p>
+            {% endif %}
+            {% if store.phone %}
+                <p class="mt-1 text-sm text-gray-600">Tel: {{ store.phone }}</p>
+            {% endif %}
+            {% if store.email %}
+                <p class="mt-1 text-sm text-gray-600">{{ store.email }}</p>
+            {% endif %}
+
+            <div class="receipt-divider my-5"></div>
+
+            <h2 class="text-lg font-extrabold tracking-[0.2em] text-gray-900">SALES RECEIPT</h2>
+            <p class="mt-2 break-all text-sm font-bold text-gray-700">{{ sale.receipt_number }}</p>
+
+            {% if sale.is_void %}
+                <div class="mt-4 inline-flex border-2 border-red-600 px-5 py-2 text-sm font-black tracking-widest text-red-600">
+                    VOIDED TRANSACTION
+                </div>
+            {% endif %}
+        </header>
+
+        <section class="receipt-divider my-5 py-5">
+            <div class="grid grid-cols-2 gap-x-5 gap-y-4 text-sm">
+                <div>
+                    <p class="text-xs text-gray-500">Receipt number</p>
+                    <p class="mt-1 break-all font-bold text-gray-900">{{ sale.receipt_number }}</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-xs text-gray-500">Date and time</p>
+                    <p class="mt-1 font-semibold text-gray-900">{{ sale.created_at|date:"d M Y" }}</p>
+                    <p class="text-xs text-gray-500">{{ sale.created_at|date:"H:i" }}</p>
+                </div>
+                <div>
+                    <p class="text-xs text-gray-500">Cashier</p>
+                    <p class="mt-1 font-semibold text-gray-900">
+                        {% if sale.salesperson %}
+                            {{ sale.salesperson.get_full_name|default:sale.salesperson.username }}
+                        {% else %}—{% endif %}
+                    </p>
+                </div>
+                <div class="text-right">
+                    <p class="text-xs text-gray-500">Payment method</p>
+                    <p class="mt-1 font-semibold text-gray-900">{{ sale.get_payment_method_display }}</p>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <h3 class="mb-3 text-xs font-extrabold uppercase tracking-wider text-gray-700">Items purchased</h3>
+
+            <div class="overflow-x-auto">
+                <table class="receipt-table w-full text-sm">
+                    <thead>
+                        <tr class="border-b-2 border-gray-900">
+                            <th class="py-3 pr-2 text-left">Item</th>
+                            <th class="px-2 py-3 text-right">Qty</th>
+                            <th class="px-2 py-3 text-right">Price</th>
+                            <th class="py-3 pl-2 text-right">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200">
+                        {% for item in items %}
+                            <tr>
+                                <td class="py-3 pr-2">
+                                    <p class="font-semibold text-gray-900">{{ item.product.name }}</p>
+                                    <p class="mt-1 text-xs text-gray-500">{{ item.unit_label|default:"piece" }}</p>
+                                </td>
+                                <td class="whitespace-nowrap px-2 py-3 text-right">
+                                    {% if item.quantity_sold %}{{ item.quantity_sold }}{% else %}{{ item.quantity_base }}{% endif %}
+                                </td>
+                                <td class="whitespace-nowrap px-2 py-3 text-right">
+                                    {{ currency_symbol|default:"NLe" }} {{ item.unit_price|floatformat:2 }}
+                                </td>
+                                <td class="whitespace-nowrap py-3 pl-2 text-right font-bold">
+                                    {{ currency_symbol|default:"NLe" }} {{ item.subtotal|floatformat:2 }}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="4" class="py-8 text-center text-gray-500">No sale items found.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="receipt-divider mt-5 space-y-3 py-5">
+            <div class="flex justify-between gap-4 text-sm">
+                <span class="text-gray-600">Subtotal</span>
+                <span class="font-semibold">{{ currency_symbol|default:"NLe" }} {{ sale.subtotal|floatformat:2 }}</span>
+            </div>
+            <div class="flex justify-between gap-4 text-sm">
+                <span class="text-gray-600">Discount</span>
+                <span class="font-semibold">{{ currency_symbol|default:"NLe" }} {{ sale.discount|floatformat:2 }}</span>
+            </div>
+            <div class="flex justify-between gap-4 border-t border-gray-300 pt-3 text-base font-extrabold">
+                <span>GRAND TOTAL</span>
+                <span>{{ currency_symbol|default:"NLe" }} {{ sale.total|floatformat:2 }}</span>
+            </div>
+            <div class="flex justify-between gap-4 text-sm">
+                <span class="text-gray-600">Amount received</span>
+                <span class="font-semibold">{{ currency_symbol|default:"NLe" }} {{ sale.amount_paid|floatformat:2 }}</span>
+            </div>
+            <div class="flex justify-between gap-4 text-sm">
+                <span class="text-gray-600">Balance due</span>
+                <span class="font-semibold">{{ currency_symbol|default:"NLe" }} {{ sale.balance_due|floatformat:2 }}</span>
+            </div>
+            {% if sale.change_due > 0 %}
+                <div class="flex justify-between gap-4 text-sm">
+                    <span class="text-gray-600">Change</span>
+                    <span class="font-bold">{{ currency_symbol|default:"NLe" }} {{ sale.change_due|floatformat:2 }}</span>
+                </div>
+            {% endif %}
+        </section>
+
+        <section class="receipt-divider py-5 text-center">
+            {% if sale.is_void %}
+                <p class="font-extrabold tracking-widest text-red-700">TRANSACTION VOIDED</p>
+            {% elif sale.balance_due > 0 and sale.amount_paid > 0 %}
+                <p class="font-bold text-amber-700">PARTIALLY PAID</p>
+            {% elif sale.balance_due > 0 %}
+                <p class="font-bold text-gray-700">PAYMENT OUTSTANDING</p>
+            {% else %}
+                <p class="font-extrabold tracking-widest text-green-700">PAID IN FULL</p>
+            {% endif %}
+        </section>
+
+        <footer class="receipt-divider mt-2 pt-5 text-center">
+            <p class="text-sm font-bold text-gray-900">Thank you for shopping with us!</p>
+            <p class="mt-1 text-xs text-gray-500">Please come again.</p>
+
+            {% if store.receipt_footer %}
+                <p class="mt-3 whitespace-pre-line text-xs text-gray-600">{{ store.receipt_footer }}</p>
+            {% endif %}
+
+            {% if qr_code_data %}
+                <div class="receipt-divider mt-5 pt-5">
+                    <p class="text-xs font-bold uppercase tracking-wider text-gray-700">Receipt verification</p>
+                    <p class="mt-1 text-xs text-gray-500">Scan to verify this transaction.</p>
+                    <img src="{{ qr_code_data }}"
+                         alt="Verification QR code for {{ sale.receipt_number }}"
+                         width="120" height="120"
+                         class="mx-auto mt-3 h-[120px] w-[120px] object-contain">
+                    <p class="mt-2 break-all text-[10px] text-gray-500">{{ sale.receipt_number }}</p>
+                </div>
+            {% endif %}
+
+            <p class="mt-5 text-[10px] text-gray-400">{{ store.name }} · {{ sale.receipt_number }}</p>
+        </footer>
+    </article>
+</div>
+{% endblock %}

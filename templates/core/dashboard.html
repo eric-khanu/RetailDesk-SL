@@ -1,0 +1,499 @@
+
+{% extends "base.html" %}
+
+{% block title %}Dashboard | RetailDesk SL{% endblock %}
+
+{% block page_heading %}Dashboard{% endblock %}
+{% block page_subheading %}Your store performance at a glance{% endblock %}
+
+{% block content %}
+
+<div class="mx-auto max-w-[1600px] space-y-7">
+
+    <!-- =========================================================
+         DASHBOARD HEADER
+    ========================================================== -->
+    <section class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+
+        <div class="min-w-0">
+            <div class="flex items-center gap-2">
+                <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                <p class="text-sm font-semibold text-blue-600">
+                    Store Overview
+                </p>
+            </div>
+
+            <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                Dashboard
+            </h1>
+
+            <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+                Monitor sales, transactions and inventory performance from one place.
+            </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+
+            {% if request.user.role == "owner" or request.user.role == "manager" %}
+                <a
+                    href="{% url 'accounts:create-staff' %}"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                >
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2m12-13a4 4 0 11-8 0 4 4 0 018 0zm4 4v6m3-3h-6"/>
+                    </svg>
+                    Create Staff
+                </a>
+            {% endif %}
+
+            <a
+                href="{% url 'sales:checkout' %}"
+                class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100"
+            >
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+                New Sale
+            </a>
+
+        </div>
+
+    </section>
+
+
+    <!-- =========================================================
+         KPI CARDS
+    ========================================================== -->
+    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+
+        <!-- Sales Revenue -->
+        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6">
+
+            <div class="flex items-start justify-between gap-4">
+
+                <div class="min-w-0">
+                    <p class="text-sm font-medium text-slate-500">
+                        Sales Revenue
+                    </p>
+
+                    <p class="mt-3 break-words text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                        NLe {{ sales.revenue|default:0|floatformat:2 }}
+                    </p>
+
+                    <p class="mt-2 text-xs text-slate-500">
+                        Recorded sales revenue
+                    </p>
+                </div>
+
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8V6m0 12v-2m9-4a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+
+            </div>
+
+        </article>
+
+
+        <!-- Transactions -->
+        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6">
+
+            <div class="flex items-start justify-between gap-4">
+
+                <div>
+                    <p class="text-sm font-medium text-slate-500">
+                        Transactions
+                    </p>
+
+                    <p class="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+                        {{ sales.count|default:0 }}
+                    </p>
+
+                    <p class="mt-2 text-xs text-slate-500">
+                        Recorded sales
+                    </p>
+                </div>
+
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 12h6m-6 4h6"/>
+                    </svg>
+                </div>
+
+            </div>
+
+        </article>
+
+
+        <!-- Low Stock -->
+        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6">
+
+            <div class="flex items-start justify-between gap-4">
+
+                <div>
+                    <p class="text-sm font-medium text-slate-500">
+                        Low Stock Products
+                    </p>
+
+                    <p class="mt-3 text-3xl font-bold tracking-tight {% if low_stock %}text-amber-600{% else %}text-slate-900{% endif %}">
+                        {{ low_stock|default:0 }}
+                    </p>
+
+                    <p class="mt-2 text-xs text-slate-500">
+                        Products requiring attention
+                    </p>
+                </div>
+
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    </svg>
+                </div>
+
+            </div>
+
+            {% if low_stock %}
+                <a
+                    href="{% url 'inventory:product_list' %}?stock=low"
+                    class="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:text-amber-800"
+                >
+                    Review low stock products
+                    <span aria-hidden="true">→</span>
+                </a>
+            {% endif %}
+
+        </article>
+
+    </section>
+
+
+    <!-- =========================================================
+         QUICK ACTIONS
+    ========================================================== -->
+    <section>
+
+        <div class="mb-4">
+            <h2 class="text-lg font-bold text-slate-900">
+                Quick Actions
+            </h2>
+
+            <p class="mt-1 text-sm text-slate-500">
+                Shortcuts to common store operations.
+            </p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+
+            <!-- New Sale -->
+            <a
+                href="{% url 'sales:checkout' %}"
+                class="group flex min-h-32 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+            >
+                <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition group-hover:bg-blue-100">
+                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                </span>
+                <span class="mt-3 text-sm font-semibold text-slate-800">
+                    New Sale
+                </span>
+                <span class="mt-1 text-xs text-slate-500">
+                    Process a transaction
+                </span>
+            </a>
+
+
+            <!-- Products -->
+            {% if request.user.role != "salesperson" %}
+                <a
+                    href="{% url 'inventory:product_list' %}"
+                    class="group flex min-h-32 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+                >
+                    <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition group-hover:bg-emerald-100">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                        </svg>
+                    </span>
+                    <span class="mt-3 text-sm font-semibold text-slate-800">
+                        Products
+                    </span>
+                    <span class="mt-1 text-xs text-slate-500">
+                        Manage inventory
+                    </span>
+                </a>
+
+
+                <!-- Categories -->
+                <a
+                    href="{% url 'inventory:category_list' %}"
+                    class="group flex min-h-32 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-purple-300 hover:shadow-md"
+                >
+                    <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-50 text-purple-600 transition group-hover:bg-purple-100">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                        </svg>
+                    </span>
+                    <span class="mt-3 text-sm font-semibold text-slate-800">
+                        Categories
+                    </span>
+                    <span class="mt-1 text-xs text-slate-500">
+                        Organize products
+                    </span>
+                </a>
+            {% endif %}
+
+
+            <!-- Sales History -->
+            <a
+                href="{% url 'sales:sale_history' %}"
+                class="group flex min-h-32 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md"
+            >
+                <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600 transition group-hover:bg-amber-100">
+                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l2 13h11l2-9H7m1 13h.01M17 20h.01"/>
+                    </svg>
+                </span>
+                <span class="mt-3 text-sm font-semibold text-slate-800">
+                    Sales History
+                </span>
+                <span class="mt-1 text-xs text-slate-500">
+                    View transactions
+                </span>
+            </a>
+
+
+            <!-- Staff Management -->
+            {% if request.user.role == "owner" or request.user.role == "manager" %}
+                <a
+                    href="{% url 'accounts:create-staff' %}"
+                    class="group flex min-h-32 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
+                >
+                    <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-100">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2m12-13a4 4 0 11-8 0 4 4 0 018 0zm4 4v6m3-3h-6"/>
+                        </svg>
+                    </span>
+                    <span class="mt-3 text-sm font-semibold text-slate-800">
+                        Create Staff
+                    </span>
+                    <span class="mt-1 text-xs text-slate-500">
+                        Add store employees
+                    </span>
+                </a>
+            {% endif %}
+
+        </div>
+
+    </section>
+
+
+    <!-- =========================================================
+         RECENT TRANSACTIONS
+    ========================================================== -->
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+
+        <div class="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+
+            <div>
+                <h2 class="text-lg font-bold text-slate-900">
+                    Recent Transactions
+                </h2>
+
+                <p class="mt-1 text-sm text-slate-500">
+                    Your latest recorded sales.
+                </p>
+            </div>
+
+            <a
+                href="{% url 'sales:sale_history' %}"
+                class="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700"
+            >
+                View all sales
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                </svg>
+            </a>
+
+        </div>
+
+
+        {% if recent %}
+
+            <!-- Desktop table -->
+            <div class="hidden overflow-x-auto md:block">
+
+                <table class="min-w-full divide-y divide-slate-200">
+
+                    <thead class="bg-slate-50">
+                        <tr>
+                            <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                Receipt Number
+                            </th>
+
+                            <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                Date
+                            </th>
+
+                            <th class="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                Amount
+                            </th>
+
+                            <th class="px-6 py-4 text-center text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                Status
+                            </th>
+                        </tr>
+                    </thead>
+
+                    <tbody class="divide-y divide-slate-100">
+
+                        {% for sale in recent %}
+                            <tr class="transition hover:bg-slate-50">
+
+                                <td class="whitespace-nowrap px-6 py-4">
+                                    <span class="text-sm font-semibold text-slate-900">
+                                        {{ sale.receipt_number }}
+                                    </span>
+                                </td>
+
+                                <td class="whitespace-nowrap px-6 py-4 text-sm text-slate-500">
+                                    {{ sale.created_at|date:"d M Y, H:i" }}
+                                </td>
+
+                                <td class="whitespace-nowrap px-6 py-4 text-right text-sm font-semibold text-slate-900">
+                                    NLe {{ sale.total|floatformat:2 }}
+                                </td>
+
+                                <td class="whitespace-nowrap px-6 py-4 text-center">
+
+                                    {% if sale.is_void %}
+                                        <span class="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
+                                            Voided
+                                        </span>
+
+                                    {% elif sale.is_fully_paid %}
+                                        <span class="inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+                                            Paid
+                                        </span>
+
+                                    {% elif sale.is_partially_paid %}
+                                        <span class="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
+                                            Partially paid
+                                        </span>
+
+                                    {% else %}
+                                        <span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                                            Unpaid
+                                        </span>
+                                    {% endif %}
+
+                                </td>
+
+                            </tr>
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+
+            <!-- Mobile transaction cards -->
+            <div class="divide-y divide-slate-100 md:hidden">
+
+                {% for sale in recent %}
+
+                    <article class="space-y-3 p-4">
+
+                        <div class="flex items-start justify-between gap-3">
+
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-semibold text-slate-900">
+                                    {{ sale.receipt_number }}
+                                </p>
+
+                                <p class="mt-1 text-xs text-slate-500">
+                                    {{ sale.created_at|date:"d M Y, H:i" }}
+                                </p>
+                            </div>
+
+                            {% if sale.is_void %}
+                                <span class="shrink-0 rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700">
+                                    Voided
+                                </span>
+
+                            {% elif sale.is_fully_paid %}
+                                <span class="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                                    Paid
+                                </span>
+
+                            {% elif sale.is_partially_paid %}
+                                <span class="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                                    Partially paid
+                                </span>
+
+                            {% else %}
+                                <span class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                                    Unpaid
+                                </span>
+                            {% endif %}
+
+                        </div>
+
+                        <div class="flex items-center justify-between border-t border-slate-100 pt-3">
+
+                            <p class="text-xs text-slate-500">
+                                Transaction total
+                            </p>
+
+                            <p class="text-base font-bold text-slate-900">
+                                NLe {{ sale.total|floatformat:2 }}
+                            </p>
+
+                        </div>
+
+                    </article>
+
+                {% endfor %}
+
+            </div>
+
+        {% else %}
+
+            <!-- Empty state -->
+            <div class="px-5 py-14 text-center sm:px-8">
+
+                <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                    <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 12h6"/>
+                    </svg>
+                </div>
+
+                <h3 class="mt-4 font-semibold text-slate-900">
+                    No transactions yet
+                </h3>
+
+                <p class="mx-auto mt-1 max-w-sm text-sm text-slate-500">
+                    Sales transactions will appear here after your first completed sale.
+                </p>
+
+                <a
+                    href="{% url 'sales:checkout' %}"
+                    class="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+                >
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    Create First Sale
+                </a>
+
+            </div>
+
+        {% endif %}
+
+    </section>
+
+</div>
+
+{% endblock %}

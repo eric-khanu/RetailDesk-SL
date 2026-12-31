@@ -1,0 +1,122 @@
+
+{% extends "base.html" %}
+
+{% block title %}Receipt Verification | RetailDesk SL{% endblock %}
+{% block page_heading %}Receipt Verification{% endblock %}
+{% block page_subheading %}Verify the authenticity of a sales receipt.{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl py-6 sm:py-10">
+
+    <section class="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+
+        <!-- Verification status -->
+        <div class="px-6 py-9 text-center sm:px-10">
+            {% if is_void %}
+                <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-red-100 text-red-600">
+                    <i class="fa-solid fa-ban text-3xl"></i>
+                </div>
+
+                <span class="mt-5 inline-flex items-center gap-2 rounded-full bg-red-50 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-red-700">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    Voided transaction
+                </span>
+
+                <h1 class="mt-4 text-2xl font-extrabold tracking-tight text-gray-900 sm:text-3xl">
+                    Receipt Voided
+                </h1>
+
+                <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-gray-500">
+                    This receipt matches a transaction in the store's records, but that transaction has been voided.
+                    It should not be treated as a valid completed sale.
+                </p>
+            {% else %}
+                <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-green-100 text-green-600">
+                    <i class="fa-solid fa-shield-check text-3xl"></i>
+                </div>
+
+                <span class="mt-5 inline-flex items-center gap-2 rounded-full bg-green-50 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-green-700">
+                    <i class="fa-solid fa-circle-check"></i>
+                    Verified receipt
+                </span>
+
+                <h1 class="mt-4 text-2xl font-extrabold tracking-tight text-gray-900 sm:text-3xl">
+                    Receipt Verified
+                </h1>
+
+                <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-gray-500">
+                    This receipt matches a transaction recorded in the store's sales system.
+                    The transaction is recorded as a valid sale.
+                </p>
+            {% endif %}
+        </div>
+
+        <!-- Transaction details -->
+        <div class="border-t border-gray-100 bg-gray-50 px-6 py-6 sm:px-10">
+            <div class="mb-5">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-gray-700">
+                    Transaction Details
+                </h2>
+                <p class="mt-1 text-xs text-gray-500">
+                    Information recorded for this receipt.
+                </p>
+            </div>
+
+            <dl class="space-y-4">
+                <div class="flex items-start justify-between gap-4">
+                    <dt class="text-sm text-gray-500">Store</dt>
+                    <dd class="max-w-[65%] text-right text-sm font-semibold text-gray-900">
+                        {{ store.name }}
+                    </dd>
+                </div>
+
+                <div class="flex items-start justify-between gap-4">
+                    <dt class="text-sm text-gray-500">Receipt number</dt>
+                    <dd class="max-w-[65%] break-all text-right text-sm font-semibold text-gray-900">
+                        {{ sale.receipt_number }}
+                    </dd>
+                </div>
+
+                <div class="flex items-start justify-between gap-4">
+                    <dt class="text-sm text-gray-500">Transaction date</dt>
+                    <dd class="text-right text-sm font-semibold text-gray-900">
+                        {{ sale.created_at|date:"d M Y, H:i" }}
+                    </dd>
+                </div>
+
+                <div class="flex items-center justify-between gap-4 border-t border-gray-200 pt-4">
+                    <dt class="font-bold text-gray-800">Receipt total</dt>
+                    <dd class="text-xl font-extrabold tabular-nums text-gray-900">
+                        NLe {{ sale.total|floatformat:2 }}
+                    </dd>
+                </div>
+            </dl>
+        </div>
+
+        <!-- Verification notice -->
+        <div class="px-6 py-5 sm:px-10">
+            {% if is_void %}
+                <div class="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
+                    <i class="fa-solid fa-triangle-exclamation mt-0.5 text-red-600"></i>
+                    <p class="text-xs leading-5 text-red-800">
+                        This transaction has been voided. Contact the issuing store if you need further clarification.
+                    </p>
+                </div>
+            {% else %}
+                <div class="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4">
+                    <i class="fa-solid fa-shield-halved mt-0.5 text-green-600"></i>
+                    <p class="text-xs leading-5 text-green-800">
+                        Verification confirms that this receipt corresponds to a recorded transaction. It does not independently confirm that payment has been fully settled.
+                    </p>
+                </div>
+            {% endif %}
+
+            <p class="mt-6 text-center text-xs leading-5 text-gray-400">
+                Receipt verification provided by RetailDesk SL.
+                <br>
+                Please contact the issuing store for transaction enquiries.
+            </p>
+        </div>
+    </section>
+</div>
+{% endblock %}

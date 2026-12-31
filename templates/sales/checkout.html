@@ -1,0 +1,518 @@
+
+{% extends "base.html" %}
+
+{% block title %}New Sale | RetailDesk SL{% endblock %}
+{% block page_heading %}Point of Sale{% endblock %}
+{% block page_subheading %}Create a sale, manage the cart and record customer payment.{% endblock %}
+
+{% block extra_head %}
+<style>
+    .pos-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .pos-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 20px; }
+    .product-card[hidden] { display: none !important; }
+    .pos-input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgb(37 99 235 / 12%); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-[1600px] space-y-6">
+
+    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+            <div class="flex items-center gap-2 text-sm font-semibold text-blue-600">
+                <i class="fa-solid fa-cash-register"></i>
+                Retail point of sale
+            </div>
+            <h1 class="mt-1 text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">New Sale</h1>
+            <p class="mt-1 text-sm text-gray-500">Select products, review quantities and complete the transaction.</p>
+        </div>
+
+        <a href="{% url 'sales:checkout' %}"
+           class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50">
+            <i class="fa-solid fa-rotate-right"></i>
+            Reset checkout
+        </a>
+    </div>
+
+    <form method="post" id="checkout-form" class="space-y-6" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="items" id="cart-items">
+
+        <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+
+            <!-- Product catalogue -->
+            <section class="min-w-0 space-y-4 xl:col-span-8">
+                <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+
+                    <div class="border-b border-gray-100 p-5">
+                        <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                            <div>
+                                <h2 class="font-bold text-gray-900">Product catalogue</h2>
+                                <p class="mt-1 text-sm text-gray-500">Choose a product to add it to the current sale.</p>
+                            </div>
+                            <span class="inline-flex w-fit items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
+                                <i class="fa-solid fa-boxes-stacked"></i>
+                                {{ products|length }} products
+                            </span>
+                        </div>
+
+                        <div class="relative mt-5">
+                            <i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                            <input type="search"
+                                   id="product-search"
+                                   autocomplete="off"
+                                   placeholder="Search product name, SKU or barcode..."
+                                   aria-label="Search products"
+                                   class="pos-input w-full rounded-xl border border-gray-300 bg-gray-50 py-3 pl-11 pr-4 text-sm transition focus:bg-white">
+                        </div>
+                    </div>
+
+                    <div class="p-4 sm:p-5">
+                        <div id="product-grid" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {% for product in products %}
+                                <button type="button"
+                                        class="product-card group flex min-w-0 flex-col rounded-xl border border-gray-200 bg-white p-4 text-left transition hover:border-blue-400 hover:bg-blue-50/40 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
+                                        data-id="{{ product.pk }}"
+                                        data-name="{{ product.name }}"
+                                        data-sku="{{ product.sku }}"
+                                        data-price="{{ product.piece_price }}"
+                                        data-stock="{{ product.stock_base_units }}"
+                                        data-unit="{{ product.base_unit|default:'piece' }}"
+                                        data-search="{{ product.name|lower }} {{ product.sku|lower }} {{ product.barcode|default:''|lower }}"
+                                        {% if product.stock_base_units <= 0 or not product.is_active %}disabled{% endif %}>
+
+                                    <div class="flex w-full items-start justify-between gap-2">
+                                        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition group-hover:bg-blue-100">
+                                            <i class="fa-solid fa-box"></i>
+                                        </span>
+
+                                        {% if not product.is_active %}
+                                            <span class="rounded-full bg-gray-100 px-2.5 py-1 text-[10px] font-bold text-gray-600">Inactive</span>
+                                        {% elif product.stock_base_units <= 0 %}
+                                            <span class="rounded-full bg-red-50 px-2.5 py-1 text-[10px] font-bold text-red-700">Out of stock</span>
+                                        {% elif product.is_low_stock %}
+                                            <span class="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700">Low stock</span>
+                                        {% else %}
+                                            <span class="rounded-full bg-green-50 px-2.5 py-1 text-[10px] font-bold text-green-700">In stock</span>
+                                        {% endif %}
+                                    </div>
+
+                                    <div class="mt-4 min-w-0">
+                                        <p class="truncate text-sm font-bold text-gray-900">{{ product.name }}</p>
+                                        <p class="mt-1 truncate text-xs text-gray-500">SKU: {{ product.sku }}</p>
+                                    </div>
+
+                                    <div class="mt-4 flex w-full items-end justify-between gap-2">
+                                        <div>
+                                            <p class="text-xs text-gray-500">Selling price</p>
+                                            <p class="mt-1 text-lg font-extrabold text-gray-900">
+                                                {{ currency_symbol|default:"NLe" }} {{ product.piece_price|floatformat:2 }}
+                                            </p>
+                                            <p class="mt-1 text-[11px] text-gray-400">
+                                                {{ product.stock_base_units }} {{ product.base_unit|default:"units" }} available
+                                            </p>
+                                        </div>
+                                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white transition group-hover:bg-blue-700">
+                                            <i class="fa-solid fa-plus"></i>
+                                        </span>
+                                    </div>
+                                </button>
+                            {% empty %}
+                                <div class="col-span-full rounded-xl border border-dashed border-gray-300 px-5 py-12 text-center">
+                                    <i class="fa-solid fa-box-open text-3xl text-gray-300"></i>
+                                    <p class="mt-3 font-semibold text-gray-800">No products available</p>
+                                    <p class="mt-1 text-sm text-gray-500">Add active products and stock before processing a sale.</p>
+                                </div>
+                            {% endfor %}
+                        </div>
+
+                        <div id="no-products-found" class="hidden py-12 text-center">
+                            <i class="fa-solid fa-magnifying-glass text-2xl text-gray-300"></i>
+                            <p class="mt-3 font-semibold text-gray-700">No matching products</p>
+                            <p class="mt-1 text-sm text-gray-500">Try another name, SKU or barcode.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Cart and payment -->
+            <aside class="min-w-0 xl:col-span-4">
+                <div class="space-y-4 xl:sticky xl:top-20">
+
+                    <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+                        <div class="flex items-center justify-between border-b border-gray-100 p-5">
+                            <div>
+                                <h2 class="font-bold text-gray-900">Current sale</h2>
+                                <p class="mt-1 text-xs text-gray-500">Review the items before payment.</p>
+                            </div>
+                            <span id="cart-count" class="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">0 items</span>
+                        </div>
+
+                        <div id="cart-items-container" class="pos-scrollbar max-h-[420px] divide-y divide-gray-100 overflow-y-auto">
+                            <div id="empty-cart" class="px-5 py-12 text-center">
+                                <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gray-100 text-gray-400">
+                                    <i class="fa-solid fa-cart-shopping text-xl"></i>
+                                </span>
+                                <p class="mt-3 text-sm font-semibold text-gray-800">Your cart is empty</p>
+                                <p class="mt-1 text-xs text-gray-500">Select products from the catalogue to begin.</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-5 border-t border-gray-100 bg-gray-50 p-5">
+
+                            <div class="space-y-3">
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-gray-500">Subtotal</span>
+                                    <span id="subtotal-display" class="font-semibold text-gray-900">{{ currency_symbol|default:"NLe" }} 0.00</span>
+                                </div>
+
+                                <div class="flex items-center justify-between gap-3">
+                                    <label for="discount" class="text-sm text-gray-600">Discount</label>
+                                    <div class="relative w-36">
+                                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">{{ currency_symbol|default:"NLe" }}</span>
+                                        <input type="number" id="discount" name="discount" min="0" step="0.01" value="0.00"
+                                               class="pos-input w-full rounded-lg border border-gray-300 bg-white py-2 pl-12 pr-3 text-right text-sm">
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center justify-between border-t border-gray-200 pt-3">
+                                    <span class="font-bold text-gray-900">Total payable</span>
+                                    <span id="total-display" class="text-xl font-extrabold text-blue-700">{{ currency_symbol|default:"NLe" }} 0.00</span>
+                                </div>
+                            </div>
+
+                            <div class="space-y-3 border-t border-gray-200 pt-4">
+                                <div>
+                                    <label for="payment_method" class="mb-1.5 block text-sm font-semibold text-gray-700">Payment method</label>
+                                    <select id="payment_method" name="payment_method" required
+                                            class="pos-input w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm">
+                                        {% for value, label in payment_methods %}
+                                            <option value="{{ value }}">{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label for="amount_paid" class="mb-1.5 block text-sm font-semibold text-gray-700">Amount received</label>
+                                    <div class="relative">
+                                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">{{ currency_symbol|default:"NLe" }}</span>
+                                        <input id="amount_paid" name="amount_paid" type="number" min="0" step="0.01"
+                                               placeholder="0.00"
+                                               class="pos-input w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-12 pr-3 text-sm">
+                                    </div>
+                                    <p id="payment-help" class="mt-1 text-xs text-gray-500">Enter the amount received from the customer.</p>
+                                </div>
+
+                                <div class="rounded-xl border border-gray-200 bg-white p-4">
+                                    <div class="flex justify-between text-sm">
+                                        <span class="text-gray-500">Received</span>
+                                        <span id="received-display" class="font-semibold text-gray-900">{{ currency_symbol|default:"NLe" }} 0.00</span>
+                                    </div>
+                                    <div class="mt-3 flex justify-between text-sm">
+                                        <span class="text-gray-500">Balance due</span>
+                                        <span id="balance-display" class="font-bold text-amber-600">{{ currency_symbol|default:"NLe" }} 0.00</span>
+                                    </div>
+                                    <div class="mt-3 flex justify-between text-sm">
+                                        <span class="text-gray-500">Change</span>
+                                        <span id="change-display" class="font-bold text-green-600">{{ currency_symbol|default:"NLe" }} 0.00</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button type="submit" id="complete-sale" disabled
+                                    class="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-300">
+                                <i class="fa-solid fa-check-circle"></i>
+                                Complete sale
+                            </button>
+
+                            <p class="text-center text-[11px] leading-5 text-gray-400">
+                                Stock is updated only after the sale has been successfully recorded.
+                            </p>
+                        </div>
+                    </section>
+
+                    <div class="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4 text-xs leading-5 text-blue-800">
+                        <i class="fa-solid fa-shield-halved mt-0.5"></i>
+                        <p>Check product quantities and payment details before completing the transaction.</p>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    "use strict";
+
+    const currency = "{{ currency_symbol|default:'NLe'|escapejs }}";
+    const cart = new Map();
+
+    const $ = (id) => document.getElementById(id);
+    const cards = [...document.querySelectorAll(".product-card")];
+    const cartContainer = $("cart-items-container");
+    const emptyCart = $("empty-cart");
+    const cartInput = $("cart-items");
+    const form = $("checkout-form");
+    const search = $("product-search");
+    const noResults = $("no-products-found");
+    const discountInput = $("discount");
+    const paidInput = $("amount_paid");
+    const methodInput = $("payment_method");
+    const submitButton = $("complete-sale");
+
+    const round = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+    const money = (n) => `${currency} ${Number(n || 0).toFixed(2)}`;
+    const number = (value) => {
+        const n = Number(value);
+        return Number.isFinite(n) ? n : 0;
+    };
+
+    function totals() {
+        let subtotal = 0;
+        let quantity = 0;
+
+        cart.forEach(item => {
+            subtotal += item.price * item.quantity;
+            quantity += item.quantity;
+        });
+
+        subtotal = round(subtotal);
+        const discount = round(Math.max(0, number(discountInput.value)));
+        const total = round(Math.max(0, subtotal - discount));
+        const received = round(Math.max(0, number(paidInput.value)));
+
+        return {
+            subtotal,
+            discount,
+            total,
+            received,
+            balance: round(Math.max(0, total - received)),
+            change: round(Math.max(0, received - total)),
+            quantity
+        };
+    }
+
+    function updateTotals() {
+        const t = totals();
+
+        $("subtotal-display").textContent = money(t.subtotal);
+        $("total-display").textContent = money(t.total);
+        $("received-display").textContent = money(t.received);
+        $("balance-display").textContent = money(t.balance);
+        $("change-display").textContent = money(t.change);
+        $("cart-count").textContent = `${t.quantity} ${t.quantity === 1 ? "item" : "items"}`;
+
+        discountInput.setCustomValidity(
+            t.discount > t.subtotal ? "Discount cannot exceed the subtotal." : ""
+        );
+
+        paidInput.setCustomValidity(
+            number(paidInput.value) < 0 ? "Amount received cannot be negative." : ""
+        );
+
+        const isCredit = methodInput.value.toLowerCase() === "credit";
+        $("payment-help").textContent = isCredit
+            ? "Credit sales may be paid in full or partially."
+            : "For non-credit payments, the full sale amount must be received.";
+
+        submitButton.disabled = cart.size === 0;
+    }
+
+    function createButton(text, className, label) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = text;
+        button.className = className;
+        if (label) button.setAttribute("aria-label", label);
+        return button;
+    }
+
+    function renderCart() {
+        cartContainer.querySelectorAll(".cart-row").forEach(row => row.remove());
+        emptyCart.classList.toggle("hidden", cart.size > 0);
+
+        cart.forEach(item => {
+            const row = document.createElement("div");
+            row.className = "cart-row space-y-3 p-4";
+
+            const top = document.createElement("div");
+            top.className = "flex items-start justify-between gap-3";
+
+            const details = document.createElement("div");
+            details.className = "min-w-0 flex-1";
+
+            const name = document.createElement("p");
+            name.className = "break-words text-sm font-semibold text-gray-900";
+            name.textContent = item.name;
+
+            const sku = document.createElement("p");
+            sku.className = "mt-1 text-xs text-gray-400";
+            sku.textContent = `SKU: ${item.sku}`;
+
+            details.append(name, sku);
+
+            const remove = createButton("×", "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xl text-red-500 hover:bg-red-50", `Remove ${item.name}`);
+            remove.addEventListener("click", () => {
+                cart.delete(item.id);
+                renderCart();
+            });
+            top.append(details, remove);
+
+            const bottom = document.createElement("div");
+            bottom.className = "flex items-center justify-between gap-2";
+
+            const unitPrice = document.createElement("p");
+            unitPrice.className = "text-xs font-medium text-gray-500";
+            unitPrice.textContent = `${money(item.price)} / ${item.unit}`;
+
+            const controls = document.createElement("div");
+            controls.className = "flex items-center gap-2";
+
+            const decrease = createButton("−", "flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-100", `Decrease ${item.name} quantity`);
+            decrease.addEventListener("click", () => {
+                item.quantity -= 1;
+                if (item.quantity <= 0) cart.delete(item.id);
+                renderCart();
+            });
+
+            const quantity = document.createElement("span");
+            quantity.className = "min-w-6 text-center text-sm font-bold text-gray-900";
+            quantity.textContent = item.quantity;
+
+            const increase = createButton("+", "flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-100 disabled:opacity-40", `Increase ${item.name} quantity`);
+            increase.disabled = item.quantity >= item.stock;
+            increase.addEventListener("click", () => {
+                if (item.quantity < item.stock) {
+                    item.quantity += 1;
+                    renderCart();
+                }
+            });
+
+            controls.append(decrease, quantity, increase);
+            bottom.append(unitPrice, controls);
+
+            const lineTotal = document.createElement("p");
+            lineTotal.className = "text-right text-sm font-bold text-gray-900";
+            lineTotal.textContent = money(item.price * item.quantity);
+
+            row.append(top, bottom, lineTotal);
+            cartContainer.appendChild(row);
+        });
+
+        cartInput.value = JSON.stringify(
+            [...cart.values()].map(item => ({
+                product_id: item.id,
+                quantity: item.quantity,
+                unit: item.unit
+            }))
+        );
+
+        updateTotals();
+    }
+
+    cards.forEach(card => {
+        card.addEventListener("click", () => {
+            const id = card.dataset.id;
+            const stock = number(card.dataset.stock);
+            const price = number(card.dataset.price);
+
+            if (!id || stock <= 0 || price < 0) return;
+
+            if (cart.has(id)) {
+                const item = cart.get(id);
+                if (item.quantity < item.stock) item.quantity += 1;
+            } else {
+                cart.set(id, {
+                    id,
+                    name: card.dataset.name,
+                    sku: card.dataset.sku || "",
+                    price,
+                    stock: Math.floor(stock),
+                    unit: card.dataset.unit || "piece",
+                    quantity: 1
+                });
+            }
+            renderCart();
+        });
+    });
+
+    search.addEventListener("input", () => {
+        const query = search.value.trim().toLowerCase();
+        let visible = 0;
+
+        cards.forEach(card => {
+            const match = (card.dataset.search || "").includes(query);
+            card.hidden = !match;
+            if (match) visible += 1;
+        });
+
+        noResults.classList.toggle("hidden", visible > 0 || cards.length === 0);
+    });
+
+    discountInput.addEventListener("input", updateTotals);
+    paidInput.addEventListener("input", updateTotals);
+    methodInput.addEventListener("change", updateTotals);
+
+    form.addEventListener("submit", event => {
+        const t = totals();
+        const received = number(paidInput.value);
+        const isCredit = methodInput.value.toLowerCase() === "credit";
+
+        if (cart.size === 0) {
+            event.preventDefault();
+            alert("Add at least one product before completing the sale.");
+            return;
+        }
+
+        if (t.discount < 0 || t.discount > t.subtotal) {
+            event.preventDefault();
+            alert("The discount must be between zero and the subtotal.");
+            discountInput.focus();
+            return;
+        }
+
+        if (received < 0 || received > t.total) {
+            event.preventDefault();
+            alert("Amount received must be between zero and the sale total.");
+            paidInput.focus();
+            return;
+        }
+
+        if (!isCredit && received < t.total) {
+            event.preventDefault();
+            alert("The full amount must be received for this payment method. Select Credit for an unpaid or partially paid sale.");
+            paidInput.focus();
+            return;
+        }
+
+        if (isCredit && received >= t.total && t.total > 0) {
+            event.preventDefault();
+            alert("This sale is fully paid. Select the appropriate non-credit payment method.");
+            methodInput.focus();
+            return;
+        }
+
+        cartInput.value = JSON.stringify(
+            [...cart.values()].map(item => ({
+                product_id: item.id,
+                quantity: item.quantity,
+                unit: item.unit
+            }))
+        );
+
+        if (!confirm(`Complete this sale for ${money(t.total)}?`)) {
+            event.preventDefault();
+            return;
+        }
+
+        submitButton.disabled = true;
+        submitButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing sale...';
+    });
+
+    renderCart();
+});
+</script>
+{% endblock %}

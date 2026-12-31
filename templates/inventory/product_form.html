@@ -1,0 +1,429 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title|default:"Product" }} | RetailDesk SL{% endblock %}
+{% block page_heading %}{{ page_title|default:"Product Details" }}{% endblock %}
+{% block page_subheading %}Manage product information, pricing and stock settings.{% endblock %}
+
+{% block extra_css %}
+<style>
+    .product-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    .product-form select,
+    .product-form textarea {
+        display: block;
+        width: 100%;
+        min-height: 44px;
+        box-sizing: border-box;
+        padding: 10px 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 9px;
+        background: #fff;
+        color: #0f172a;
+        font-size: 14px;
+        line-height: 1.5;
+        outline: none;
+        transition: border-color .15s ease, box-shadow .15s ease;
+    }
+
+    .product-form textarea {
+        min-height: 110px;
+        resize: vertical;
+    }
+
+    .product-form input:focus,
+    .product-form select:focus,
+    .product-form textarea:focus {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgb(37 99 235 / 12%);
+    }
+
+    .product-form input:disabled,
+    .product-form select:disabled,
+    .product-form textarea:disabled {
+        background: #f1f5f9;
+        color: #64748b;
+        cursor: not-allowed;
+    }
+
+    .product-form input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+        accent-color: #2563eb;
+    }
+
+    .product-form input[type="file"] {
+        display: block;
+        width: 100%;
+        min-height: 44px;
+        box-sizing: border-box;
+        padding: 8px;
+        border: 1px dashed #cbd5e1;
+        border-radius: 9px;
+        background: #f8fafc;
+        color: #475569;
+        font-size: 13px;
+    }
+
+    .product-form input[type="file"]::file-selector-button {
+        margin-right: 12px;
+        padding: 7px 12px;
+        border: 0;
+        border-radius: 6px;
+        background: #e2e8f0;
+        color: #334155;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .product-form .field-error {
+        margin-top: 6px;
+        color: #dc2626;
+        font-size: 12px;
+    }
+
+    .product-form .field-help {
+        margin-top: 6px;
+        color: #64748b;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    .product-form .required-mark {
+        color: #dc2626;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-5xl space-y-6">
+
+    <!-- Back navigation -->
+    <section class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <p class="text-sm font-semibold text-blue-600">Inventory Management</p>
+            <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                {{ page_title|default:"Product Details" }}
+            </h1>
+            <p class="mt-2 text-sm text-slate-500">
+                Add or update product details, selling prices and stock settings.
+            </p>
+        </div>
+
+        <a href="{% url 'inventory:product_list' %}"
+           class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+            </svg>
+            Back to Products
+        </a>
+    </section>
+
+    <!-- Non-field errors -->
+    {% if form.non_field_errors %}
+        <div class="rounded-xl border border-red-200 bg-red-50 p-4" role="alert">
+            <p class="text-sm font-semibold text-red-800">Please correct the following:</p>
+            {% for error in form.non_field_errors %}
+                <p class="mt-1 text-sm text-red-700">{{ error }}</p>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <form method="post"
+          enctype="multipart/form-data"
+          class="product-form space-y-6"
+          novalidate>
+        {% csrf_token %}
+
+        <!-- Product information -->
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex items-center gap-3 border-b border-slate-200 px-5 py-5 sm:px-6">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10"/>
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="font-bold text-slate-900">Product Information</h2>
+                    <p class="mt-1 text-xs text-slate-500">Product name, category and identification.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+
+                <div class="sm:col-span-2">
+                    <label for="{{ form.name.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">
+                        {{ form.name.label }}{% if form.name.field.required %}<span class="required-mark"> *</span>{% endif %}
+                    </label>
+                    {{ form.name }}
+                    {% if form.name.help_text %}<p class="field-help">{{ form.name.help_text }}</p>{% endif %}
+                    {% for error in form.name.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div>
+                    <label for="{{ form.category.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">
+                        {{ form.category.label }}{% if form.category.field.required %}<span class="required-mark"> *</span>{% endif %}
+                    </label>
+                    {{ form.category }}
+                    {% if form.category.help_text %}<p class="field-help">{{ form.category.help_text }}</p>{% endif %}
+                    {% for error in form.category.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div>
+                    <label for="{{ form.supplier.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">
+                        {{ form.supplier.label }}
+                    </label>
+                    {{ form.supplier }}
+                    {% if form.supplier.help_text %}<p class="field-help">{{ form.supplier.help_text }}</p>{% endif %}
+                    {% for error in form.supplier.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div>
+                    <label for="{{ form.barcode.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">
+                        {{ form.barcode.label }}
+                    </label>
+                    {{ form.barcode }}
+                    {% if form.barcode.help_text %}<p class="field-help">{{ form.barcode.help_text }}</p>{% endif %}
+                    {% for error in form.barcode.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div>
+                    <label class="mb-2 block text-sm font-semibold text-slate-700">Product SKU</label>
+                    <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+                        {% if form.instance.pk and form.instance.sku %}
+                            <span class="font-mono text-sm font-semibold text-slate-700">{{ form.instance.sku }}</span>
+                        {% else %}
+                            <span class="text-sm text-slate-500">Generated automatically when saved.</span>
+                        {% endif %}
+                    </div>
+                    <p class="field-help">SKU is generated by the inventory service and cannot be manually changed.</p>
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label for="{{ form.description.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">
+                        {{ form.description.label }}
+                    </label>
+                    {{ form.description }}
+                    {% if form.description.help_text %}<p class="field-help">{{ form.description.help_text }}</p>{% endif %}
+                    {% for error in form.description.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Pricing and units -->
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex items-center gap-3 border-b border-slate-200 px-5 py-5 sm:px-6">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-600">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8V6m0 12v-2m9-4a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="font-bold text-slate-900">Pricing and Units</h2>
+                    <p class="mt-1 text-xs text-slate-500">Set your purchase cost and selling prices.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+
+                <div>
+                    <label for="{{ form.base_unit.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">
+                        {{ form.base_unit.label }}{% if form.base_unit.field.required %}<span class="required-mark"> *</span>{% endif %}
+                    </label>
+                    {{ form.base_unit }}
+                    {% if form.base_unit.help_text %}<p class="field-help">{{ form.base_unit.help_text }}</p>{% endif %}
+                    {% for error in form.base_unit.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div>
+                    <label for="{{ form.pack_size.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">
+                        {{ form.pack_size.label }}{% if form.pack_size.field.required %}<span class="required-mark"> *</span>{% endif %}
+                    </label>
+                    {{ form.pack_size }}
+                    {% if form.pack_size.help_text %}<p class="field-help">{{ form.pack_size.help_text }}</p>{% endif %}
+                    {% for error in form.pack_size.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div>
+                    <label for="{{ form.cost_price.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">
+                        {{ form.cost_price.label }}{% if form.cost_price.field.required %}<span class="required-mark"> *</span>{% endif %}
+                    </label>
+                    {{ form.cost_price }}
+                    {% if form.cost_price.help_text %}<p class="field-help">{{ form.cost_price.help_text }}</p>{% endif %}
+                    {% for error in form.cost_price.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div>
+                    <label for="{{ form.piece_price.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">
+                        {{ form.piece_price.label }}{% if form.piece_price.field.required %}<span class="required-mark"> *</span>{% endif %}
+                    </label>
+                    {{ form.piece_price }}
+                    {% if form.piece_price.help_text %}<p class="field-help">{{ form.piece_price.help_text }}</p>{% endif %}
+                    {% for error in form.piece_price.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div>
+                    <label for="{{ form.pack_price.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">
+                        {{ form.pack_price.label }}
+                    </label>
+                    {{ form.pack_price }}
+                    {% if form.pack_price.help_text %}<p class="field-help">{{ form.pack_price.help_text }}</p>{% endif %}
+                    {% for error in form.pack_price.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div class="sm:col-span-2 rounded-xl border border-blue-100 bg-blue-50 p-4">
+                    <p class="text-sm font-semibold text-blue-900">Unit and pack pricing</p>
+                    <p class="mt-1 text-sm leading-6 text-blue-800">
+                        The base unit is the smallest unit tracked in stock. Pack size is the number
+                        of base units in one pack. Enter prices consistently with your chosen unit.
+                    </p>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Stock -->
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex items-center gap-3 border-b border-slate-200 px-5 py-5 sm:px-6">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10"/>
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="font-bold text-slate-900">Stock Information</h2>
+                    <p class="mt-1 text-xs text-slate-500">Opening stock, reorder level and expiry tracking.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+
+                {% if is_update %}
+                    <div class="sm:col-span-2 rounded-xl border border-blue-100 bg-blue-50 p-4">
+                        <p class="text-sm font-semibold text-blue-900">Current stock</p>
+                        <p class="mt-1 text-2xl font-bold tabular-nums text-blue-900">
+                            {{ form.instance.stock_base_units }}
+                            <span class="text-sm font-medium">{{ form.instance.base_unit }}</span>
+                        </p>
+                        <p class="mt-1 text-xs leading-5 text-blue-800">
+                            Stock balances are updated through restocking, sales and stock adjustments.
+                            They cannot be edited directly on this form.
+                        </p>
+                    </div>
+                {% elif form.initial_stock_base_units %}
+                    <div>
+                        <label for="{{ form.initial_stock_base_units.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">
+                            {{ form.initial_stock_base_units.label }}
+                        </label>
+                        {{ form.initial_stock_base_units }}
+                        {% if form.initial_stock_base_units.help_text %}<p class="field-help">{{ form.initial_stock_base_units.help_text }}</p>{% endif %}
+                        {% for error in form.initial_stock_base_units.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                    </div>
+                {% endif %}
+
+                <div>
+                    <label for="{{ form.reorder_level.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">
+                        {{ form.reorder_level.label }}{% if form.reorder_level.field.required %}<span class="required-mark"> *</span>{% endif %}
+                    </label>
+                    {{ form.reorder_level }}
+                    {% if form.reorder_level.help_text %}<p class="field-help">{{ form.reorder_level.help_text }}</p>{% endif %}
+                    {% for error in form.reorder_level.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div>
+                    <label for="{{ form.expiry_date.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">
+                        {{ form.expiry_date.label }}
+                    </label>
+                    {{ form.expiry_date }}
+                    {% if form.expiry_date.help_text %}<p class="field-help">{{ form.expiry_date.help_text }}</p>{% endif %}
+                    {% for error in form.expiry_date.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div class="sm:col-span-2 rounded-xl border border-amber-100 bg-amber-50 p-4">
+                    <p class="text-sm font-semibold text-amber-900">Inventory audit trail</p>
+                    <p class="mt-1 text-sm leading-6 text-amber-800">
+                        Opening stock is recorded as a stock movement when the product is created.
+                        Later stock changes should be recorded through the restock or adjustment workflow.
+                    </p>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Additional details -->
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex items-center gap-3 border-b border-slate-200 px-5 py-5 sm:px-6">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4-4 4 4 4-4 4 4M4 6h16v12H4z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="font-bold text-slate-900">Additional Details</h2>
+                    <p class="mt-1 text-xs text-slate-500">Upload an image and control product availability.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6">
+
+                <div>
+                    <label for="{{ form.image.id_for_label }}" class="mb-2 block text-sm font-semibold text-slate-700">
+                        {{ form.image.label }}
+                    </label>
+                    {% if form.instance.pk and form.instance.image %}
+                        <div class="mb-3">
+                            <img src="{{ form.instance.image.url }}"
+                                 alt="{{ form.instance.name }}"
+                                 class="h-24 w-24 rounded-xl border border-slate-200 object-cover">
+                            <p class="mt-1 text-xs text-slate-500">Current product image</p>
+                        </div>
+                    {% endif %}
+                    {{ form.image }}
+                    {% if form.image.help_text %}<p class="field-help">{{ form.image.help_text }}</p>{% endif %}
+                    {% for error in form.image.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div class="flex items-center">
+                    <label for="{{ form.is_active.id_for_label }}"
+                           class="flex w-full cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 transition hover:bg-slate-50">
+                        {{ form.is_active }}
+                        <span>
+                            <span class="block text-sm font-semibold text-slate-800">{{ form.is_active.label }}</span>
+                            <span class="mt-1 block text-xs leading-5 text-slate-500">
+                                Active products can be selected for sale. Inactive products remain in your inventory records.
+                            </span>
+                            {% for error in form.is_active.errors %}<span class="field-error block">{{ error }}</span>{% endfor %}
+                        </span>
+                    </label>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Actions -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:px-6">
+            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p class="text-xs text-slate-500">
+                    Fields marked <span class="font-semibold text-red-600">*</span> are required.
+                </p>
+
+                <div class="flex flex-col gap-3 sm:flex-row">
+                    <a href="{% url 'inventory:product_list' %}"
+                       class="inline-flex items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+                        Cancel
+                    </a>
+                    <button type="submit"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                        </svg>
+                        {{ submit_label|default:"Save Product" }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </form>
+</div>
+{% endblock %}

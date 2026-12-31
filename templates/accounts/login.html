@@ -1,0 +1,265 @@
+
+{% extends "base.html" %}
+
+{% block title %}Sign In | RetailDesk SL{% endblock %}
+
+{% block content %}
+
+<div class="flex min-h-[75vh] items-center justify-center py-6 sm:py-10 lg:py-14">
+
+    <div class="grid w-full max-w-5xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl lg:grid-cols-2">
+
+        <!-- Left branding panel -->
+        <div class="relative hidden flex-col justify-between overflow-hidden bg-slate-950 p-10 text-white lg:flex">
+
+            <div class="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-blue-600/20 blur-3xl"></div>
+            <div class="absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl"></div>
+
+            <div class="relative z-10">
+
+                <div class="flex items-center gap-3">
+                    <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-600 text-xl font-bold">
+                        R
+                    </div>
+
+                    <div>
+                        <h2 class="text-xl font-bold tracking-wide">
+                            RetailDesk SL
+                        </h2>
+                        <p class="text-xs text-slate-400">
+                            Inventory & Sales Management
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-20 max-w-md">
+                    <p class="text-sm font-semibold uppercase tracking-[0.2em] text-blue-400">
+                        Welcome Back
+                    </p>
+
+                    <h1 class="mt-4 text-4xl font-bold leading-tight">
+                        Manage your business with confidence.
+                    </h1>
+
+                    <p class="mt-5 text-base leading-7 text-slate-300">
+                        Manage your inventory, track sales, monitor stock
+                        and keep your retail operations organised from one
+                        simple platform.
+                    </p>
+                </div>
+
+            </div>
+
+            <div class="relative z-10">
+                <div class="grid grid-cols-2 gap-4">
+
+                    <div class="rounded-xl border border-white/10 bg-white/5 p-4">
+                        <p class="text-sm font-semibold">Inventory</p>
+                        <p class="mt-1 text-xs text-slate-400">
+                            Track products and stock.
+                        </p>
+                    </div>
+
+                    <div class="rounded-xl border border-white/10 bg-white/5 p-4">
+                        <p class="text-sm font-semibold">Sales</p>
+                        <p class="mt-1 text-xs text-slate-400">
+                            Manage daily transactions.
+                        </p>
+                    </div>
+
+                </div>
+
+                <p class="mt-8 text-xs text-slate-500">
+                    &copy; {% now "Y" %} RetailDesk SL. All rights reserved.
+                </p>
+            </div>
+
+        </div>
+
+        <!-- Login form panel -->
+        <div class="flex flex-col justify-center p-5 sm:p-8 md:p-12 lg:p-14">
+
+            <!-- Mobile branding -->
+            <div class="mb-8 flex items-center gap-3 lg:hidden">
+                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-lg font-bold text-white">
+                    R
+                </div>
+
+                <div>
+                    <h2 class="font-bold text-slate-900">
+                        RetailDesk SL
+                    </h2>
+                    <p class="text-xs text-slate-500">
+                        Inventory & Sales Management
+                    </p>
+                </div>
+            </div>
+
+            <div class="mb-8">
+                <p class="text-sm font-semibold uppercase tracking-wider text-blue-600">
+                    Account Access
+                </p>
+
+                <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                    Sign in to your account
+                </h1>
+
+                <p class="mt-2 text-sm leading-6 text-slate-500">
+                    Enter your account credentials to continue to your dashboard.
+                </p>
+            </div>
+
+            <!-- Non-field errors -->
+            {% if form.non_field_errors %}
+                <div class="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <!-- Login form -->
+            <form method="post" class="space-y-5" autocomplete="on">
+
+                {% csrf_token %}
+
+                {% for hidden in form.hidden_fields %}
+                    {{ hidden }}
+                {% endfor %}
+
+                {% for field in form.visible_fields %}
+
+                    <div>
+                        <label
+                            for="{{ field.id_for_label }}"
+                            class="mb-2 block text-sm font-semibold text-slate-700"
+                        >
+                            {{ field.label }}
+                        </label>
+
+                        {% if field.name == "password" %}
+
+                            <div class="relative">
+                                <input
+                                    type="password"
+                                    name="{{ field.html_name }}"
+                                    id="{{ field.id_for_label }}"
+                                    {% if field.value %}value="{{ field.value }}"{% endif %}
+                                    placeholder="Enter your password"
+                                    autocomplete="current-password"
+                                    required
+                                    class="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                                >
+
+                                <button
+                                    type="button"
+                                    onclick="togglePassword()"
+                                    class="absolute inset-y-0 right-0 flex items-center px-4 text-slate-400 hover:text-slate-700"
+                                    aria-label="Show password"
+                                    id="password-toggle"
+                                >
+                                    <svg id="password-eye" class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    </svg>
+                                </button>
+                            </div>
+
+                        {% else %}
+
+                            <input
+                                type="{{ field.field.widget.input_type|default:'text' }}"
+                                name="{{ field.html_name }}"
+                                id="{{ field.id_for_label }}"
+                                value="{{ field.value|default_if_none:'' }}"
+                                placeholder="{% if 'email' in field.name %}Enter your email address{% else %}{{ field.label }}{% endif %}"
+                                autocomplete="username"
+                                {% if field.field.required %}required{% endif %}
+                                class="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                            >
+
+                        {% endif %}
+
+                        {% if field.help_text %}
+                            <p class="mt-1 text-xs text-slate-500">
+                                {{ field.help_text }}
+                            </p>
+                        {% endif %}
+
+                        {% for error in field.errors %}
+                            <p class="mt-2 text-sm text-red-600" role="alert">
+                                {{ error }}
+                            </p>
+                        {% endfor %}
+                    </div>
+
+                {% endfor %}
+
+                <!-- Remember / password recovery -->
+                <div class="flex flex-wrap items-center justify-between gap-3">
+
+                    {% if form.fields.remember_me %}
+                        <label class="flex items-center gap-2 text-sm text-slate-600">
+                            {{ form.remember_me }}
+                            Remember me
+                        </label>
+                    {% else %}
+                        <span></span>
+                    {% endif %}
+
+                    {% if password_reset_url %}
+                        <a
+                            href="{{ password_reset_url }}"
+                            class="text-sm font-semibold text-blue-600 hover:text-blue-700"
+                        >
+                            Forgot password?
+                        </a>
+                    {% endif %}
+
+                </div>
+
+                <!-- Submit -->
+                <button
+                    type="submit"
+                    class="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-500/20 active:scale-[0.99]"
+                >
+                    Sign in
+
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H3"/>
+                    </svg>
+                </button>
+
+            </form>
+
+            <div class="mt-8 border-t border-slate-100 pt-6 text-center">
+                <p class="text-xs leading-5 text-slate-500">
+                    Secure access for authorised RetailDesk SL users.
+                    If you cannot access your account, contact your store administrator.
+                </p>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    function togglePassword() {
+        const password = document.getElementById("id_password");
+        const toggle = document.getElementById("password-toggle");
+
+        if (!password || !toggle) return;
+
+        const showing = password.type === "password";
+
+        password.type = showing ? "text" : "password";
+        toggle.setAttribute(
+            "aria-label",
+            showing ? "Hide password" : "Show password"
+        );
+    }
+</script>
+
+{% endblock %}

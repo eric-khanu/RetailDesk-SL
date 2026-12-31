@@ -1,0 +1,132 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 py-6">
+
+    <div class="mb-6">
+        <a href="{% url 'inventory:category_list' %}"
+           class="text-sm text-indigo-600 hover:text-indigo-800">
+            ← Back to categories
+        </a>
+
+        <h1 class="text-2xl font-bold text-gray-900 mt-3">
+            {{ page_title }}
+        </h1>
+
+        <p class="text-sm text-gray-500 mt-1">
+            Create a main category or place it under an existing category.
+        </p>
+    </div>
+
+    <div class="bg-white rounded-xl border border-gray-200 p-5 sm:p-7">
+
+        {% if form.non_field_errors %}
+            <div class="mb-5 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+                {% for error in form.non_field_errors %}
+                    <p>{{ error }}</p>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <form method="post" novalidate>
+            {% csrf_token %}
+
+            <div class="space-y-5">
+
+                <div>
+                    <label for="{{ form.name.id_for_label }}"
+                           class="block text-sm font-medium text-gray-700 mb-1">
+                        Category Name <span class="text-red-500">*</span>
+                    </label>
+
+                    {{ form.name }}
+
+                    {% for error in form.name.errors %}
+                        <p class="text-sm text-red-600 mt-1">{{ error }}</p>
+                    {% endfor %}
+                </div>
+
+                <div>
+                    <label for="{{ form.code.id_for_label }}"
+                           class="block text-sm font-medium text-gray-700 mb-1">
+                        Category Code
+                    </label>
+
+                    {{ form.code }}
+
+                    <p class="text-xs text-gray-500 mt-1">
+                        Optional short code, for example MED, FOOD or DRINK.
+                    </p>
+
+                    {% for error in form.code.errors %}
+                        <p class="text-sm text-red-600 mt-1">{{ error }}</p>
+                    {% endfor %}
+                </div>
+
+                <div>
+                    <label for="{{ form.parent.id_for_label }}"
+                           class="block text-sm font-medium text-gray-700 mb-1">
+                        Parent Category
+                    </label>
+
+                    {{ form.parent }}
+
+                    <p class="text-xs text-gray-500 mt-1">
+                        Leave this empty to create a main category.
+                    </p>
+
+                    {% for error in form.parent.errors %}
+                        <p class="text-sm text-red-600 mt-1">{{ error }}</p>
+                    {% endfor %}
+                </div>
+
+                <div>
+                    <label for="{{ form.description.id_for_label }}"
+                           class="block text-sm font-medium text-gray-700 mb-1">
+                        Description
+                    </label>
+
+                    {{ form.description }}
+
+                    {% for error in form.description.errors %}
+                        <p class="text-sm text-red-600 mt-1">{{ error }}</p>
+                    {% endfor %}
+                </div>
+
+                <div class="flex items-start gap-3">
+                    {{ form.is_active }}
+
+                    <div>
+                        <label for="{{ form.is_active.id_for_label }}"
+                               class="text-sm font-medium text-gray-700">
+                            Active category
+                        </label>
+                        <p class="text-xs text-gray-500 mt-1">
+                            Inactive categories cannot be selected when creating new products.
+                        </p>
+
+                        {% for error in form.is_active.errors %}
+                            <p class="text-sm text-red-600 mt-1">{{ error }}</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 mt-8 pt-5 border-t border-gray-200">
+                <a href="{% url 'inventory:category_list' %}"
+                   class="px-5 py-2.5 rounded-lg border border-gray-300 text-gray-700 text-center hover:bg-gray-50">
+                    Cancel
+                </a>
+
+                <button type="submit"
+                        class="px-5 py-2.5 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700">
+                    {{ submit_label }}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

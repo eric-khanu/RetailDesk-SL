@@ -1,0 +1,14 @@
+
+Django
+djangorestframework
+django-mptt
+dj-database-url
+django-environ
+whitenoise
+django-cloudinary-storage
+cloudinary
+Pillow
+reportlab
+django-axes
+psycopg[binary]
+gunicorn
