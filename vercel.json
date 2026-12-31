@@ -1,10 +1,39 @@
-
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "version": 2,
+  "builds": [
+    {
+      "src": "config/wsgi.py",
+      "use": "@vercel/python",
+      "config": {
+        "maxLambdaSize": "50mb"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/static/(.*)",
+      "dest": "/staticfiles_build/static/$1"
+    },
+    {
+      "src": "/media/(.*)",
+      "dest": "/media/$1"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "config/wsgi.py"
+    }
+  ],
   "crons": [
     {
       "path": "/internal/cron/expire-subscriptions/",
       "schedule": "0 2 * * *"
     }
   ]
+}
+
+{
+  "scripts": {
+    "vercel-build": "python manage.py collectstatic --noinput"
+  }
 }

@@ -1,5 +1,5 @@
-
 from pathlib import Path
+from urllib.parse import urlsplit
 import os
 
 import environ
@@ -15,6 +15,7 @@ env = environ.Env(
     DEBUG=(bool, False),
     REQUIRE_FIRST_PAYMENT_BEFORE_USE=(bool, True),
     SECURE_SSL_REDIRECT=(bool, False),
+    SECURE_PROXY_SSL_HEADER_ENABLED=(bool, False),
     SECURE_HSTS_SECONDS=(int, 0),
 )
 
@@ -36,49 +37,120 @@ ENVIRONMENT = env(
 ).lower()
 
 IS_PRODUCTION = not DEBUG
+IS_VERCEL = bool(os.getenv("VERCEL"))
 
-# ---------------------------------------------------------------------
+
+# ============================================================
 # ALLOWED HOSTS
-# ---------------------------------------------------------------------
+# ============================================================
 
-def normalize_hostname(value):
+def normalize_hostname(value: str | None) -> str:
+    """
+    Normalize a hostname from either a domain or URL.
+
+    Examples:
+        https://example.com/path -> example.com
+        example.com:8000         -> example.com:8000
+        .vercel.app              -> .vercel.app
+
+    Wildcard hosts (leading dot) cannot carry a port in Django's
+    ALLOWED_HOSTS, so a wildcard with a port is rejected.
+    """
     value = (value or "").strip().lower()
 
     if not value:
         return ""
 
-    value = value.replace("https://", "").replace("http://", "")
-    value = value.split("/")[0]
-    value = value.split(":")[0]
+    wildcard = value.startswith(".")
+    candidate = value[1:] if wildcard else value
 
-    return value
+    if "://" not in candidate:
+        candidate = f"//{candidate}"
+
+    try:
+        parts = urlsplit(candidate)
+        hostname = parts.hostname
+        port = parts.port
+    except ValueError:
+        return ""
+
+    if not hostname:
+        return ""
+
+    hostname = hostname.strip().lower().rstrip(".")
+
+    if not hostname:
+        return ""
+
+    if wildcard:
+        # Django's wildcard notation does not support ports.
+        return f".{hostname}"
+
+    return f"{hostname}:{port}" if port else hostname
 
 
-ALLOWED_HOSTS = [
-    normalize_hostname(host)
-    for host in os.getenv("ALLOWED_HOSTS", "").split(",")
-    if normalize_hostname(host)
-]
+def unique_hosts(hosts):
+    """Normalize and deduplicate hostnames while preserving order."""
+    result = []
+
+    for host in hosts:
+        normalized = normalize_hostname(host)
+
+        if normalized and normalized not in result:
+            result.append(normalized)
+
+    return result
+
+
+# Environment-configured hosts
+configured_hosts = os.getenv("ALLOWED_HOSTS", "").split(",")
+ALLOWED_HOSTS = unique_hosts(configured_hosts)
 
 # Vercel deployment hostnames
-for variable in (
+VERCEL_HOST_VARIABLES = (
     "VERCEL_URL",
     "VERCEL_BRANCH_URL",
     "VERCEL_PROJECT_PRODUCTION_URL",
-):
+)
+
+for variable in VERCEL_HOST_VARIABLES:
     hostname = normalize_hostname(os.getenv(variable))
 
     if hostname and hostname not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(hostname)
 
 # Stable production domain
-if "retail-desk-sl.vercel.app" not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS.append("retail-desk-sl.vercel.app")
+PRODUCTION_HOST = env(
+    "PRODUCTION_HOST",
+    default="retail-desk-sl.vercel.app",
+)
 
-# Local development
+if PRODUCTION_HOST not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(PRODUCTION_HOST)
+
+# Local development hosts
 if DEBUG:
-    ALLOWED_HOSTS.extend(["localhost", "127.0.0.1"])
+    ALLOWED_HOSTS = unique_hosts([
+        *ALLOWED_HOSTS,
+        "localhost",
+        "127.0.0.1",
+        "localhost:8000",
+        "127.0.0.1:8000",
+    ])
 
+# Vercel preview deployments.
+# NOTE: The wildcard is intentionally NOT added here. Vercel forwards the
+# deployment URL via VERCEL_URL / VERCEL_BRANCH_URL, which are added above.
+# A broad ".vercel.app" wildcard would accept any Vercel-hosted app's Host
+# header and enables host-header poisoning if request.get_host() is ever
+# used to build absolute URLs.
+if IS_VERCEL:
+    pass  # Deployment-specific hosts are already added above.
+
+ALLOWED_HOSTS = unique_hosts(ALLOWED_HOSTS)
+
+if IS_PRODUCTION and not ALLOWED_HOSTS:
+    raise ValueError("ALLOWED_HOSTS must be configured in production.")
 
 
 # ============================================================
@@ -101,12 +173,14 @@ if not SECRET_KEY:
 if IS_PRODUCTION:
     if (
         len(SECRET_KEY) < 50
-        or len(set(SECRET_KEY)) < 5
+        or len(set(SECRET_KEY)) < 20
         or SECRET_KEY.startswith("django-insecure-")
+        or SECRET_KEY.strip() != SECRET_KEY
     ):
         raise ValueError(
-            "Production SECRET_KEY must contain at least "
-            "50 characters and sufficient randomness."
+            "Production SECRET_KEY must contain at least 50 characters, "
+            "sufficient randomness (≥20 distinct characters), no leading/"
+            "trailing whitespace, and must not be a django-insecure- default."
         )
 
 
@@ -114,18 +188,18 @@ if IS_PRODUCTION:
 # HOST AND CSRF CONFIGURATION
 # ============================================================
 
-CSRF_TRUSTED_ORIGINS = [
+_csrf_env = [
     origin.strip()
     for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
     if origin.strip()
 ]
 
-CSRF_TRUSTED_ORIGINS.extend([
-    "https://retail-desk-sl.vercel.app",
+_csrf_defaults = [
+    f"https://{PRODUCTION_HOST}",
     "https://*.vercel.app",
-])
+]
 
-CSRF_TRUSTED_ORIGINS = list(set(CSRF_TRUSTED_ORIGINS))
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(_csrf_env + _csrf_defaults))
 
 
 # ============================================================
@@ -134,15 +208,16 @@ CSRF_TRUSTED_ORIGINS = list(set(CSRF_TRUSTED_ORIGINS))
 
 # Vercel terminates HTTPS before forwarding requests to Django.
 # Trust its forwarded protocol header when running on Vercel.
-if os.getenv("VERCEL"):
+if IS_VERCEL or env.bool("SECURE_PROXY_SSL_HEADER_ENABLED", default=False):
     SECURE_PROXY_SSL_HEADER = (
         "HTTP_X_FORWARDED_PROTO",
         "https",
     )
-elif env.bool("SECURE_PROXY_SSL_HEADER_ENABLED", default=False):
-    SECURE_PROXY_SSL_HEADER = (
-        "HTTP_X_FORWARDED_PROTO",
-        "https",
+elif IS_PRODUCTION and env.bool("SECURE_SSL_REDIRECT", default=True):
+    raise ValueError(
+        "Production SECURE_SSL_REDIRECT requires "
+        "SECURE_PROXY_SSL_HEADER_ENABLED=True or VERCEL=1 to avoid "
+        "an infinite redirect loop behind a TLS-terminating proxy."
     )
 
 if env.bool("USE_X_FORWARDED_HOST", default=False):
@@ -168,7 +243,7 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 X_FRAME_OPTIONS = "DENY"
 
 SECURE_HSTS_SECONDS = (
-    env.int("SECURE_HSTS_SECONDS", default=0)
+    env.int("SECURE_HSTS_SECONDS", default=31536000)
     if IS_PRODUCTION
     else 0
 )
@@ -184,19 +259,26 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = (
 
 SECURE_HSTS_PRELOAD = (
     IS_PRODUCTION
-    and SECURE_HSTS_SECONDS > 0
-    and env.bool(
-        "SECURE_HSTS_PRELOAD",
-        default=False,
-    )
+    and SECURE_HSTS_INCLUDE_SUBDOMAINS
+    and SECURE_HSTS_SECONDS >= 31536000
+    and env.bool("SECURE_HSTS_PRELOAD", default=False)
 )
 
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+SECURE_CROSS_ORIGIN_RESOURCE_POLICY = "same-origin"
 
 
 # ============================================================
 # APPLICATIONS
 # ============================================================
+
+CLOUDINARY_URL = env(
+    "CLOUDINARY_URL",
+    default="",
+).strip()
+
+if CLOUDINARY_URL:
+    os.environ["CLOUDINARY_URL"] = CLOUDINARY_URL
 
 INSTALLED_APPS = [
     # Django
@@ -210,8 +292,6 @@ INSTALLED_APPS = [
     # Third-party
     "rest_framework",
     "mptt",
-    "cloudinary_storage",
-    "cloudinary",
 
     # RetailDesk SL
     "accounts",
@@ -223,6 +303,12 @@ INSTALLED_APPS = [
     "console",
     "core",
 ]
+
+if CLOUDINARY_URL:
+    INSTALLED_APPS += [
+        "cloudinary_storage",
+        "cloudinary",
+    ]
 
 
 # ============================================================
@@ -294,9 +380,13 @@ if DATABASE_URL:
         "default": env.db("DATABASE_URL"),
     }
 
+    # Serverless (Vercel) functions are short-lived and scale horizontally;
+    # persistent DB connections exhaust the server's connection limit.
+    default_conn_age = 0 if (IS_VERCEL or not IS_PRODUCTION) else 60
+
     DATABASES["default"]["CONN_MAX_AGE"] = env.int(
         "DB_CONN_MAX_AGE",
-        default=60 if IS_PRODUCTION else 0,
+        default=default_conn_age,
     )
 
     DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
@@ -382,7 +472,6 @@ USE_I18N = True
 USE_TZ = True
 
 
-
 # ============================================================
 # STATIC FILES — DJANGO + WHITENOISE + VERCEL
 # ============================================================
@@ -402,27 +491,20 @@ STATICFILES_DIRS = (
 )
 
 # WhiteNoise configuration.
+# In DEBUG, serve via finders so collectstatic is not required locally.
 WHITENOISE_USE_FINDERS = DEBUG
 WHITENOISE_AUTOREFRESH = DEBUG
 
 # Avoid production errors when a manifest entry is missing.
 WHITENOISE_MANIFEST_STRICT = False
 
-# Cache static assets.
+# Cache hashed static assets for one year in production.
 WHITENOISE_MAX_AGE = 31536000 if IS_PRODUCTION else 0
 
 
 # ============================================================
 # MEDIA FILES — CLOUDINARY / LOCAL STORAGE
 # ============================================================
-
-CLOUDINARY_URL = env(
-    "CLOUDINARY_URL",
-    default="",
-).strip()
-
-if CLOUDINARY_URL:
-    os.environ["CLOUDINARY_URL"] = CLOUDINARY_URL
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
@@ -510,9 +592,10 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.UserRateThrottle",
     ],
 
+    # Raised from 300/hour to accommodate POS/autosave traffic.
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "30/hour",
-        "user": "300/hour",
+        "anon": env("THROTTLE_ANON", default="60/hour"),
+        "user": env("THROTTLE_USER", default="6000/hour"),
     },
 }
 
@@ -572,6 +655,17 @@ SERVER_EMAIL = env(
     default=DEFAULT_FROM_EMAIL,
 )
 
+# Fail fast: SMTP backend with no host fails at runtime.
+if (
+    IS_PRODUCTION
+    and EMAIL_BACKEND.endswith("smtp.EmailBackend")
+    and not EMAIL_HOST
+):
+    raise ValueError(
+        "EMAIL_HOST must be set when using the SMTP email backend "
+        "in production."
+    )
+
 
 # ============================================================
 # LOGGING
@@ -618,6 +712,18 @@ LOGGING = {
         "django.request": {
             "handlers": ["console"],
             "level": "ERROR",
+            "propagate": False,
+        },
+
+        "django.security": {
+            "handlers": ["console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+
+        "django.db.backends": {
+            "handlers": ["console"],
+            "level": "WARNING",
             "propagate": False,
         },
     },
