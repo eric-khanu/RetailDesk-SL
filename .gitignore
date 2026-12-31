@@ -19,6 +19,8 @@ __pycache__/
 db.sqlite3
 db.sqlite3-journal
 media/
+staticfiles/
+staticfiles_build/
 
 # User uploads and local storage
 uploads/

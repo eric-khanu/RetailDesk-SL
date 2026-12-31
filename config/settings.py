@@ -382,15 +382,17 @@ USE_I18N = True
 USE_TZ = True
 
 
+
 # ============================================================
-# STATIC FILES
+# STATIC FILES — DJANGO + WHITENOISE + VERCEL
 # ============================================================
 
 STATIC_URL = "/static/"
 
-STATIC_ROOT = BASE_DIR / "staticfiles"
+# Vercel static builder publishes this directory.
+STATIC_ROOT = BASE_DIR / "staticfiles_build" / "static"
 
-# Include the project static directory only when it exists.
+# Project-level static assets.
 PROJECT_STATIC_DIR = BASE_DIR / "static"
 
 STATICFILES_DIRS = (
@@ -399,22 +401,19 @@ STATICFILES_DIRS = (
     else []
 )
 
-# WhiteNoise production configuration.
+# WhiteNoise configuration.
 WHITENOISE_USE_FINDERS = DEBUG
-
 WHITENOISE_AUTOREFRESH = DEBUG
 
-# Prevent a missing manifest entry from crashing the entire page.
-# Missing assets must still be corrected and collected before release.
+# Avoid production errors when a manifest entry is missing.
 WHITENOISE_MANIFEST_STRICT = False
 
+# Cache static assets.
 WHITENOISE_MAX_AGE = 31536000 if IS_PRODUCTION else 0
-
-WHITENOISE_KEEP_ONLY_HASHED_FILES = True
 
 
 # ============================================================
-# MEDIA AND CLOUDINARY
+# MEDIA FILES — CLOUDINARY / LOCAL STORAGE
 # ============================================================
 
 CLOUDINARY_URL = env(
@@ -425,30 +424,29 @@ CLOUDINARY_URL = env(
 if CLOUDINARY_URL:
     os.environ["CLOUDINARY_URL"] = CLOUDINARY_URL
 
-if CLOUDINARY_URL:
-    DEFAULT_FILE_STORAGE_BACKEND = (
-        "cloudinary_storage.storage.MediaCloudinaryStorage"
-    )
-else:
-    DEFAULT_FILE_STORAGE_BACKEND = (
-        "django.core.files.storage.FileSystemStorage"
-    )
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+
+# ============================================================
+# DJANGO STORAGE BACKENDS
+# ============================================================
 
 STORAGES = {
     "default": {
-        "BACKEND": DEFAULT_FILE_STORAGE_BACKEND,
+        "BACKEND": (
+            "cloudinary_storage.storage.MediaCloudinaryStorage"
+            if CLOUDINARY_URL
+            else "django.core.files.storage.FileSystemStorage"
+        ),
     },
+
     "staticfiles": {
         "BACKEND": (
-            "whitenoise.storage."
-            "CompressedManifestStaticFilesStorage"
+            "whitenoise.storage.CompressedManifestStaticFilesStorage"
         ),
     },
 }
-
-MEDIA_URL = "/media/"
-
-MEDIA_ROOT = BASE_DIR / "media"
 
 
 # ============================================================
