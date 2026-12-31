@@ -1,6 +1,7 @@
 
 from pathlib import Path
-import logging
+import os
+
 import environ
 
 
@@ -19,8 +20,8 @@ env = environ.Env(
 
 ENV_FILE = BASE_DIR / ".env"
 
-if ENV_FILE.exists():
-    environ.Env.read_env(ENV_FILE)
+if ENV_FILE.is_file():
+    environ.Env.read_env(str(ENV_FILE))
 
 
 # ============================================================
@@ -36,6 +37,50 @@ ENVIRONMENT = env(
 
 IS_PRODUCTION = not DEBUG
 
+# ---------------------------------------------------------------------
+# ALLOWED HOSTS
+# ---------------------------------------------------------------------
+
+def normalize_hostname(value):
+    value = (value or "").strip().lower()
+
+    if not value:
+        return ""
+
+    value = value.replace("https://", "").replace("http://", "")
+    value = value.split("/")[0]
+    value = value.split(":")[0]
+
+    return value
+
+
+ALLOWED_HOSTS = [
+    normalize_hostname(host)
+    for host in os.getenv("ALLOWED_HOSTS", "").split(",")
+    if normalize_hostname(host)
+]
+
+# Vercel deployment hostnames
+for variable in (
+    "VERCEL_URL",
+    "VERCEL_BRANCH_URL",
+    "VERCEL_PROJECT_PRODUCTION_URL",
+):
+    hostname = normalize_hostname(os.getenv(variable))
+
+    if hostname and hostname not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(hostname)
+
+# Stable production domain
+if "retail-desk-sl.vercel.app" not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append("retail-desk-sl.vercel.app")
+
+# Local development
+if DEBUG:
+    ALLOWED_HOSTS.extend(["localhost", "127.0.0.1"])
+
+
+
 # ============================================================
 # SECRET KEY
 # ============================================================
@@ -48,7 +93,6 @@ if not SECRET_KEY:
             "SECRET_KEY must be configured in production."
         )
 
-    # Development-only fallback.
     SECRET_KEY = (
         "local-development-key-do-not-use-in-production-"
         "retaildesk-sl-project"
@@ -70,29 +114,39 @@ if IS_PRODUCTION:
 # HOST AND CSRF CONFIGURATION
 # ============================================================
 
-ALLOWED_HOSTS = env.list(
-    "ALLOWED_HOSTS",
-    default=(
-        ["localhost", "127.0.0.1"]
-        if DEBUG
-        else []
-    ),
-)
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
 
-if IS_PRODUCTION and not ALLOWED_HOSTS:
-    raise ValueError(
-        "ALLOWED_HOSTS must be configured in production."
-    )
+CSRF_TRUSTED_ORIGINS.extend([
+    "https://retail-desk-sl.vercel.app",
+    "https://*.vercel.app",
+])
 
-CSRF_TRUSTED_ORIGINS = env.list(
-    "CSRF_TRUSTED_ORIGINS",
-    default=[],
-)
+CSRF_TRUSTED_ORIGINS = list(set(CSRF_TRUSTED_ORIGINS))
 
 
 # ============================================================
 # HTTPS AND SECURITY
 # ============================================================
+
+# Vercel terminates HTTPS before forwarding requests to Django.
+# Trust its forwarded protocol header when running on Vercel.
+if os.getenv("VERCEL"):
+    SECURE_PROXY_SSL_HEADER = (
+        "HTTP_X_FORWARDED_PROTO",
+        "https",
+    )
+elif env.bool("SECURE_PROXY_SSL_HEADER_ENABLED", default=False):
+    SECURE_PROXY_SSL_HEADER = (
+        "HTTP_X_FORWARDED_PROTO",
+        "https",
+    )
+
+if env.bool("USE_X_FORWARDED_HOST", default=False):
+    USE_X_FORWARDED_HOST = True
 
 SECURE_SSL_REDIRECT = env.bool(
     "SECURE_SSL_REDIRECT",
@@ -113,14 +167,12 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 X_FRAME_OPTIONS = "DENY"
 
-# HSTS is enabled only when explicitly configured.
 SECURE_HSTS_SECONDS = (
     env.int("SECURE_HSTS_SECONDS", default=0)
     if IS_PRODUCTION
     else 0
 )
 
-# These are deliberately opt-in.
 SECURE_HSTS_INCLUDE_SUBDOMAINS = (
     IS_PRODUCTION
     and SECURE_HSTS_SECONDS > 0
@@ -139,18 +191,6 @@ SECURE_HSTS_PRELOAD = (
     )
 )
 
-# Only enable when the hosting provider is a trusted proxy
-# that correctly sets X-Forwarded-Proto.
-if env.bool("SECURE_PROXY_SSL_HEADER_ENABLED", default=False):
-    SECURE_PROXY_SSL_HEADER = (
-        "HTTP_X_FORWARDED_PROTO",
-        "https",
-    )
-
-if env.bool("USE_X_FORWARDED_HOST", default=False):
-    USE_X_FORWARDED_HOST = True
-
-# Additional security settings.
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
 
 
@@ -173,7 +213,7 @@ INSTALLED_APPS = [
     "cloudinary_storage",
     "cloudinary",
 
-    # RetailDesk SL applications
+    # RetailDesk SL
     "accounts",
     "stores",
     "inventory",
@@ -192,7 +232,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
 
-    # Static files
+    # WhiteNoise must be directly after SecurityMiddleware.
     "whitenoise.middleware.WhiteNoiseMiddleware",
 
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -247,7 +287,7 @@ TEMPLATES = [
 # DATABASE
 # ============================================================
 
-DATABASE_URL = env("DATABASE_URL", default="")
+DATABASE_URL = env("DATABASE_URL", default="").strip()
 
 if DATABASE_URL:
     DATABASES = {
@@ -256,7 +296,7 @@ if DATABASE_URL:
 
     DATABASES["default"]["CONN_MAX_AGE"] = env.int(
         "DB_CONN_MAX_AGE",
-        default=60,
+        default=60 if IS_PRODUCTION else 0,
     )
 
     DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
@@ -350,11 +390,27 @@ STATIC_URL = "/static/"
 
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# Include the project static directory only when it exists.
+PROJECT_STATIC_DIR = BASE_DIR / "static"
+
 STATICFILES_DIRS = (
-    [BASE_DIR / "static"]
-    if (BASE_DIR / "static").exists()
+    [PROJECT_STATIC_DIR]
+    if PROJECT_STATIC_DIR.is_dir()
     else []
 )
+
+# WhiteNoise production configuration.
+WHITENOISE_USE_FINDERS = DEBUG
+
+WHITENOISE_AUTOREFRESH = DEBUG
+
+# Prevent a missing manifest entry from crashing the entire page.
+# Missing assets must still be corrected and collected before release.
+WHITENOISE_MANIFEST_STRICT = False
+
+WHITENOISE_MAX_AGE = 31536000 if IS_PRODUCTION else 0
+
+WHITENOISE_KEEP_ONLY_HASHED_FILES = True
 
 
 # ============================================================
@@ -364,17 +420,19 @@ STATICFILES_DIRS = (
 CLOUDINARY_URL = env(
     "CLOUDINARY_URL",
     default="",
-)
+).strip()
 
 if CLOUDINARY_URL:
-    import os
     os.environ["CLOUDINARY_URL"] = CLOUDINARY_URL
 
-DEFAULT_FILE_STORAGE_BACKEND = (
-    "cloudinary_storage.storage.MediaCloudinaryStorage"
-    if CLOUDINARY_URL
-    else "django.core.files.storage.FileSystemStorage"
-)
+if CLOUDINARY_URL:
+    DEFAULT_FILE_STORAGE_BACKEND = (
+        "cloudinary_storage.storage.MediaCloudinaryStorage"
+    )
+else:
+    DEFAULT_FILE_STORAGE_BACKEND = (
+        "django.core.files.storage.FileSystemStorage"
+    )
 
 STORAGES = {
     "default": {
@@ -389,11 +447,8 @@ STORAGES = {
 }
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
 
-# Sensitive payment documents must use private storage
-# and authenticated download views. Do not expose them
-# through publicly accessible Cloudinary URLs.
+MEDIA_ROOT = BASE_DIR / "media"
 
 
 # ============================================================
@@ -416,7 +471,6 @@ LOGIN_REDIRECT_URL = env(
     "LOGIN_REDIRECT_URL",
     default="core:dashboard",
 )
-
 
 LOGOUT_REDIRECT_URL = env(
     "LOGOUT_REDIRECT_URL",
@@ -476,12 +530,6 @@ SESSION_SAVE_EVERY_REQUEST = False
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 7
 
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False
-
-SESSION_COOKIE_HTTPONLY = True
-SESSION_COOKIE_SAMESITE = "Lax"
-
-CSRF_COOKIE_HTTPONLY = False
-CSRF_COOKIE_SAMESITE = "Lax"
 
 
 # ============================================================
@@ -568,6 +616,7 @@ LOGGING = {
             "level": LOG_LEVEL,
             "propagate": False,
         },
+
         "django.request": {
             "handlers": ["console"],
             "level": "ERROR",
@@ -586,12 +635,11 @@ LOGGING = {
 # Default currency code: SLE
 # Default display symbol: NLe
 #
-# Never hardcode the currency in sales calculations.
+# Never hardcode currency in sales calculations.
 # Use DecimalField for monetary values.
 #
-# Store-level configuration should determine:
-# - Currency code
-# - Currency symbol
+# Store-level configuration determines:
+# - Currency code and symbol
 # - Receipt formatting
 # - Tax settings
 # - Stock valuation settings
