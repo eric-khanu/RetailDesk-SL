@@ -522,7 +522,6 @@ STORAGES = {
             else "django.core.files.storage.FileSystemStorage"
         ),
     },
-
     "staticfiles": {
         "BACKEND": (
             "whitenoise.storage.CompressedManifestStaticFilesStorage"
@@ -617,25 +616,26 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 # EMAIL CONFIGURATION
 # ============================================================
 
+# ============================================================
+# EMAIL CONFIGURATION
+# ============================================================
+
+EMAIL_HOST = env("EMAIL_HOST", default="").strip()
+
 EMAIL_BACKEND = env(
     "EMAIL_BACKEND",
     default=(
-        "django.core.mail.backends.console.EmailBackend"
-        if DEBUG
-        else "django.core.mail.backends.smtp.EmailBackend"
+        "django.core.mail.backends.smtp.EmailBackend"
+        if EMAIL_HOST
+        else "django.core.mail.backends.console.EmailBackend"
     ),
 )
 
-EMAIL_HOST = env("EMAIL_HOST", default="")
-
 EMAIL_PORT = env.int("EMAIL_PORT", default=587)
-
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
-
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
-
 EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)
 
 if EMAIL_USE_TLS and EMAIL_USE_SSL:
@@ -654,18 +654,6 @@ SERVER_EMAIL = env(
     "SERVER_EMAIL",
     default=DEFAULT_FROM_EMAIL,
 )
-
-# Fail fast: SMTP backend with no host fails at runtime.
-if (
-    IS_PRODUCTION
-    and EMAIL_BACKEND.endswith("smtp.EmailBackend")
-    and not EMAIL_HOST
-):
-    raise ValueError(
-        "EMAIL_HOST must be set when using the SMTP email backend "
-        "in production."
-    )
-
 
 # ============================================================
 # LOGGING
